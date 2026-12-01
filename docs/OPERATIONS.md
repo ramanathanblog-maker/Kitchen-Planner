@@ -336,6 +336,8 @@ curl localhost:3010/health
 
 **Homepage widget:** point a custom-API widget at `http://<predator-LAN-IP>:3010/api/display/today` and `/api/display/shopping` — both are deliberately mounted outside `editorMiddleware` (no `X-Editor` header required), since the dashboard has no household member sitting at a keyboard to pick an identity. `/api/display/today` returns the day's planned/actual/none status per slot; `/api/display/shopping` returns the tomorrow/week ingredient roll-up (today's date is never included in either — see `MANUAL.md`'s shopping-list note).
 
+**Home Assistant dashboard:** see `docs/HOME_ASSISTANT.md` (2026-12) — a RESTful sensor on `/api/display/ha` with a Markdown card (recommended), or the compact display `…/display?compact=1&theme=dark` in a Webpage card (LAN/http only).
+
 **Kiosk display:** `http://<predator-LAN-IP>:3010/display` is the full-page, auto-refreshing kiosk view (same underlying data as the Homepage widgets, rendered as a standalone page) — point the dashboard monitor's browser at this URL directly rather than embedding it, if a full-screen view is preferred over the Homepage widget tiles.
 
 ---

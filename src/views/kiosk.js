@@ -1,76 +1,77 @@
-const { pageShell, escapeHtml, jsonForAttr } = require('./layout');
+// Wall display / Home Assistant card (step 4, PK 2026-12). Read-only, no
+// identity, large type. Server-rendered on first load (a monitor that's just
+// been power-cycled must show real data immediately), then refreshes every ~5
+// min; a failed poll leaves the last good render on screen rather than
+// blanking. Consumes only /api/display/* client-side.
+//   /display                      full kiosk (1280×800 and up): four columns —
+//                                 morning, noon, night, buy for tomorrow
+//   /display?compact=1&theme=dark for a Home Assistant Webpage card
+const { pageShell, escapeHtml, jsonForAttr, dishName, SLOT_META } = require('./layout');
 
-const SLOT_LABELS = { morning: 'Morning (Rice Meal)', noon: 'Noon (Tiffin)', night: 'Night' };
+function mealColumn(slotKey, detail, isNow) {
+  const meta = SLOT_META[slotKey];
+  const dishes = [...detail.planned, ...detail.extra];
+  return `<section class="card card--${slotKey} kiosk-meal">
+    <div class="card__top"><div><span class="card__slot">${meta.title}</span><span class="card__kind">${meta.kind}</span></div>${
+      isNow ? '<span class="now">Now</span>' : detail.state === 'eaten' ? '<span class="state state--done">eaten</span>' : ''
+    }</div>
+    ${dishes.length ? `<ul class="list">${dishes.map((d) => `<li class="list__row">${dishName(d)}</li>`).join('')}</ul>` : '<p class="card__empty">Nothing planned.</p>'}
+  </section>`;
+}
 
-// Kiosk page for the homelab dashboard monitor / Homepage iframe. Read-only, no
-// editor identity, large type, no interaction. Server-rendered on first load (a
-// monitor that's just been power-cycled must show real data immediately, not a
-// blank shell waiting on JS) then polls GET /api/display/* every ~5 min — a
-// failed poll leaves the last successfully rendered data on screen (stale but
-// readable) rather than clearing to blank, which is the actual failure mode a
-// kiosk display needs to avoid. Consumes only /api/display/* per build-prompt
-// Phase 4 §6.
-function renderKiosk({ today, shopping }) {
-  const specialDayHtml = today.special_day
-    ? `<p class="slot-header__badge" style="font-size:1.25rem;">${escapeHtml(today.special_day.map((s) => s.name).join(', '))}</p>`
+function renderKiosk({ detail, shopping, nowSlot = null, compact = false }) {
+  const special = detail.special_day && detail.special_day.length
+    ? `<span class="ribbon">${escapeHtml(detail.special_day.map((s) => {
+        const no = [s.restricts_onion ? 'onion' : null, s.restricts_garlic ? 'garlic' : null].filter(Boolean);
+        return `${s.name}${no.length ? ` · no ${no.join(', no ')}` : ''}`;
+      }).join(' · '))}</span>`
     : '';
-
-  const slotsHtml = ['morning', 'noon', 'night']
-    .map((slotKey) => {
-      const slotData = today.slots[slotKey];
-      const dishesHtml = slotData.dishes.length
-        ? slotData.dishes.map((d) => `<div class="dish-card"><div class="dish-card__name">${escapeHtml(d.name_en)}</div></div>`).join('\n')
-        : '<p>Nothing planned.</p>';
-      return `<section class="styleguide-section"><h2>${SLOT_LABELS[slotKey]}</h2>${dishesHtml}</section>`;
-    })
-    .join('\n');
-
-  const shoppingHtml = shopping.tomorrow.to_buy
-    .map((ing) => `<div class="dish-card"><div class="dish-card__name">${escapeHtml(ing.name_en)}</div></div>`)
-    .join('\n');
+  const toBuy = [
+    ...shopping.aisles.flatMap((a) => a.items.filter((e) => !e.ticked)),
+    ...shopping.manual.filter((m) => !m.done_at),
+  ];
+  const d = new Date(`${detail.date}T00:00:00Z`);
+  const longDate = `${['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'][d.getUTCDay()]} · ${d.getUTCDate()} ${['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][d.getUTCMonth()]}`;
 
   const body = `
-  <div x-data="kioskView(${jsonForAttr(today.date)})" x-init="setInterval(refresh, 5 * 60 * 1000)">
-    <h1>Today's menu</h1>
-    ${specialDayHtml}
-    ${slotsHtml}
-    <section class="styleguide-section">
-      <h2>Tomorrow's shopping gaps</h2>
-      ${shoppingHtml || '<p>Nothing needed.</p>'}
-    </section>
+  <div class="kiosk-wrap${compact ? ' kiosk-wrap--compact' : ''}" x-data="kioskView(${jsonForAttr(detail.date)})" x-init="setInterval(refresh, 5 * 60 * 1000)">
+    <header class="kiosk-head">
+      <div><span class="eyebrow">${escapeHtml(longDate)}</span>${compact ? '' : '<h1>Today’s menu</h1>'}</div>
+      ${special}
+    </header>
+    <div class="kiosk-grid">
+      ${['morning', 'noon', 'night'].map((k) => mealColumn(k, detail.slots[k], k === nowSlot)).join('')}
+      <section class="card kiosk-shop">
+        <div class="card__top"><span class="card__slot">Buy for tomorrow</span></div>
+        ${toBuy.length
+          ? `<ul class="list">${toBuy.slice(0, compact ? 6 : 9).map((e) => `<li class="list__row">${dishName(e)}</li>`).join('')}</ul>${toBuy.length > (compact ? 6 : 9) ? `<p class="hint">and ${toBuy.length - (compact ? 6 : 9)} more</p>` : ''}`
+          : '<p class="card__empty">Nothing needed.</p>'}
+      </section>
+    </div>
   </div>
   <script src="/alpine.min.js" defer></script>
   <script>
     function kioskView(renderedForDate) {
       return {
         async refresh() {
-          // A stale-but-correct display is far better than a blank one for a
-          // wall-mounted kiosk — on any failure, or once the date rolls over
-          // past what was server-rendered, just do a full reload (cheap, and
-          // guarantees a fresh server-render) instead of patching the DOM by hand.
-          // IST is a fixed UTC+5:30 offset (no DST) — matches src/data/dates.js
-          // todayStr() server-side, so the kiosk rolls over at IST midnight, not
-          // whenever the browser's own (possibly non-IST) local clock rolls over.
+          // IST is a fixed UTC+5:30 offset — the kiosk rolls over at IST
+          // midnight, whatever the device's own clock zone.
           const nowDate = new Date(Date.now() + 5.5 * 60 * 60 * 1000).toISOString().slice(0, 10);
           if (nowDate !== renderedForDate) { window.location.reload(); return; }
           try {
-            // Pre-flight reachability check before reloading: a bare
-            // location.reload() during a network blip would replace the kiosk
-            // with the browser's own connection-error page, which is worse than
-            // doing nothing. Only reload (a full server re-render) once fetch
-            // has confirmed the server actually answers.
+            // Reachability probe first: a bare reload during a network blip
+            // would replace the display with the browser's error page.
             const res = await fetch('/api/display/today');
             if (!res.ok) return;
             window.location.reload();
           } catch (e) {
-            // network blip — leave the current (stale but readable) render alone
+            // network blip — keep the last good render on screen
           }
         },
       };
     }
-  </script>
-  `;
-  return pageShell({ title: 'Kiosk', bodyHtml: body, kiosk: true, requireEditor: false });
+  </script>`;
+  return pageShell({ title: compact ? 'Kitchen card' : 'Kiosk', bodyHtml: body, kiosk: true, requireEditor: false });
 }
 
 module.exports = { renderKiosk };

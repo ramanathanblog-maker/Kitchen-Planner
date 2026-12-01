@@ -45,6 +45,7 @@ const { pageRouter: pairsPageRouter, apiRouter: pairsApiRouter } = require('./ro
 const { suggestTamil } = require('./data/tamil');
 const { kidsRouter } = require('./routes/kids');
 const { getShoppingData, shareText } = require('./data/shopping');
+const { nowSlotFor } = require('./data/ha');
 
 // Builds the full route tree for one household's db -- everything that used to
 // live directly in createApp before Phase 6b, unchanged, just parameterized on
@@ -219,9 +220,14 @@ function createApp(dbByHousehold, systemDb, opts = {}) {
     : 'rp';
   const kioskDb = dbByHousehold[kioskHousehold];
   app.get('/display', (req, res) => {
-    const today = getTodayData(kioskDb, todayStr());
-    const shopping = getDisplayShoppingData(kioskDb);
-    res.type('html').send(renderKiosk({ today, shopping }));
+    const today = todayStr();
+    const ist = new Date(Date.now() + IST_OFFSET_MS);
+    res.type('html').send(renderKiosk({
+      detail: getTodayDetail(kioskDb, today),
+      shopping: getShoppingData(kioskDb, { today, view: 'tomorrow' }),
+      nowSlot: nowSlotFor(ist.getUTCHours() * 60 + ist.getUTCMinutes()),
+      compact: req.query.compact === '1',
+    }));
   });
   // Mounted before the household dispatcher below: read-only, no identity
   // required (spec Phase 3 §3). Must not go through editorMiddleware or

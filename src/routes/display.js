@@ -12,6 +12,8 @@ const express = require('express');
 const { ingredientsForRange } = require('./shopping');
 const { todayStr, addDays } = require('../data/dates');
 const { getTodayData } = require('../data/today');
+const { getHaFeed } = require('../data/ha');
+const { IST_OFFSET_MS } = require('../data/dates');
 
 function getDisplayShoppingData(db) {
   const today = todayStr();
@@ -32,6 +34,14 @@ function displayRouter(db) {
 
   router.get('/shopping', (req, res) => {
     res.json(getDisplayShoppingData(db));
+  });
+
+  // Home Assistant RESTful sensor feed (docs/HOME_ASSISTANT.md). Read-only,
+  // no identity, same household as the kiosk (KITCHEN_KIOSK_HOUSEHOLD).
+  router.get('/ha', (req, res) => {
+    const ist = new Date(Date.now() + IST_OFFSET_MS);
+    res.set('Cache-Control', 'no-store');
+    res.json(getHaFeed(db, { today: todayStr(), istMinutes: ist.getUTCHours() * 60 + ist.getUTCMinutes() }));
   });
 
   return router;

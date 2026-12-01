@@ -1104,3 +1104,31 @@ a.tile { color: inherit; }
 /* Keyboard / screen-reader equivalents of the swipe: hidden until focused. */
 .kb-actions { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .kb-actions:focus-within { position: static; width: auto; height: auto; clip: auto; display: flex; gap: var(--s-2); padding: var(--s-2) var(--s-5); white-space: normal; }
+
+/* Wall display (step 4): four columns that fit a 1280×800 tablet with no
+   scrolling; compact variant for a Home Assistant Webpage card. */
+.kiosk main { max-width: none; padding: clamp(20px, 3vw, 48px); }
+.kiosk-head { display: flex; align-items: flex-end; justify-content: space-between; gap: var(--s-4); flex-wrap: wrap; margin-bottom: clamp(16px, 2.5vw, 32px); }
+.kiosk-head h1 { font-size: clamp(2.5rem, 5vw, 4.5rem); margin-top: var(--s-2); }
+.kiosk .kiosk-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 24px); margin-top: 0; align-items: start; }
+@media (max-width: 900px) { .kiosk .kiosk-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .kiosk .kiosk-grid { grid-template-columns: 1fr; } }
+.kiosk .card { padding: clamp(16px, 1.8vw, 28px); margin: 0; }
+.kiosk .card__slot { font-size: clamp(1.5rem, 2.2vw, 2.25rem); }
+.kiosk .list__row { min-height: 0; padding: clamp(6px, 0.8vw, 12px) 0; }
+.kiosk .dish__ta { font-size: clamp(1.25rem, 1.9vw, 1.85rem); }
+.kiosk .dish__en { font-size: clamp(0.85rem, 1.1vw, 1.05rem); }
+.kiosk .kiosk-shop { background: var(--card); }
+.kiosk-wrap--compact .kiosk-head { margin-bottom: var(--s-3); }
+.kiosk-wrap--compact .card { padding: var(--s-4); border-radius: 18px; }
+.kiosk-wrap--compact .card__slot { font-size: 1.25rem; }
+.kiosk-wrap--compact .dish__ta { font-size: 1.05rem; }
+.kiosk-wrap--compact .dish__en { font-size: 0.8rem; }
+body.kiosk:has(.kiosk-wrap--compact) main { padding: var(--s-4); }
+body.kiosk:has(.kiosk-wrap--compact) .theme-toggle { display: none; }
+/* Shopping column: one line per item (Tamil, then English) so the whole
+   display fits 1280×800. */
+.kiosk-shop .list__row { padding: clamp(4px, 0.6vw, 8px) 0; }
+.kiosk-shop .dish { flex-direction: row; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; }
+.kiosk .kiosk-shop .dish__ta { font-size: clamp(1.1rem, 1.5vw, 1.45rem); }
+.kiosk .kiosk-shop .dish__en { font-size: clamp(0.8rem, 1vw, 0.95rem); }

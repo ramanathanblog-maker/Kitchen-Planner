@@ -91,6 +91,9 @@ function kioskThemeInitScript() {
   (function () {
     var saved = null;
     try { saved = localStorage.getItem('kiosk-theme'); } catch (e) {}
+    // ?theme=dark|light (e.g. from a Home Assistant card) wins over the toggle.
+    var forced = new URLSearchParams(window.location.search).get('theme');
+    if (forced === 'dark' || forced === 'light') saved = forced;
     document.documentElement.setAttribute('data-theme', saved === 'dark' ? 'dark' : 'light');
   })();
 </script>`;
