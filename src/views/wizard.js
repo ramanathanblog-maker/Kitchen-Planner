@@ -138,6 +138,10 @@ function renderWizardHub(hub, { locked = false, editor = null, back = { href: '/
 
 // ---------- Course list ----------
 
+function styleLabel(name) {
+  return String(name || '').replace(/\s+Family$/i, '');
+}
+
 function searchText(...parts) {
   return escapeHtml(parts.filter(Boolean).join(' ').toLowerCase());
 }
@@ -145,7 +149,7 @@ function searchText(...parts) {
 // One dish in a course list. The row itself is the Choose button; "⋯" opens
 // the separate "Not this one" sheet (it teaches a rule, so it is never the same
 // control as removing a chosen dish — audit UX #7).
-function itemHtml(item, { slug, locked, collapses, familyName, familyCount, allowReject = true }) {
+function itemHtml(item, { slug, locked, collapses, familyName, familyCount, familyId = null, allowReject = true }) {
   const blocked = item.status === 'blocked';
   const warnFinding = item.status === 'warn' ? (item.findings || []).find((f) => f.severity === 'warn') : null;
   const reason = blocked ? item.reason || 'blocked' : warnFinding ? warnFinding.message : '';
@@ -161,19 +165,21 @@ function itemHtml(item, { slug, locked, collapses, familyName, familyCount, allo
     </button>
     ${
       !locked && allowReject && !blocked
-        ? `<button class="btn btn--icon" :disabled="busy" @click="reject(${item.dishItemId}, ${jsonForAttr(item.dishName)}, ${jsonForAttr(familyName || '')}, ${Number(familyCount) || 0})" aria-label="Not this one — ${escapeHtml(item.dishName)}">${ICONS.more}</button>`
+        ? `<button class="btn btn--icon" :disabled="busy" @click="reject(${item.dishItemId}, ${jsonForAttr(item.dishName)}, ${jsonForAttr(styleLabel(familyName || ''))}, ${Number(familyCount) || 0}, ${Number(familyId) || 0})" aria-label="Not this one — ${escapeHtml(item.dishName)}">${ICONS.more}</button>`
         : ''
     }
   </div>`;
 }
 
-function groupHtml(group, { slug, locked, collapses, open }) {
+function groupHtml(group, { slug, locked, collapses, open, backHref }) {
   const familyHtml = group.families
     .map((fam) => {
       const items = (fam.evaluated || [])
-        .map((i) => itemHtml(i, { slug, locked, collapses, familyName: fam.name, familyCount: fam.items.length }))
+        .map((i) => itemHtml(i, { slug, locked, collapses, familyName: fam.name, familyCount: fam.items.length, familyId: fam.id }))
         .join('');
-      return `<div class="group__family">${group.families.length > 1 ? `<span class="eyebrow">${escapeHtml(fam.name)}</span>` : ''}${items}</div>`;
+      // "Missing a vegetable?" — straight into "What goes with what" for this style.
+      const pairLink = locked ? '' : `<a class="btn btn--quiet" style="min-height:40px;padding:0" href="/kitchen/pairs/style/${fam.id}?back=${encodeURIComponent(backHref)}">+ Vegetables for ${escapeHtml(styleLabel(fam.name))}</a>`;
+      return `<div class="group__family">${group.families.length > 1 ? `<span class="eyebrow">${escapeHtml(fam.name)}</span>` : ''}${items}${pairLink}</div>`;
     })
     .join('');
   const total = group.families.reduce((n, f) => n + f.items.length, 0);
@@ -220,16 +226,17 @@ function renderWizardRole({ date, slot, row, rowSlug: slug, groups, carryover, c
     ${itemCount > 6 ? `<div class="search"><input type="search" x-model="q" placeholder="Search ${escapeHtml(row.label.toLowerCase())}…" aria-label="Search dishes"></div>` : ''}
     <div x-show="q.length === 0">${goodToday}</div>
     ${carryoverHtml}
-    ${groups.map((g, i) => groupHtml(g, { slug, locked, collapses, open: groups.length <= 2 || i === 0 })).join('\n')}
+    ${groups.map((g, i) => groupHtml(g, { slug, locked, collapses, open: groups.length <= 2 || i === 0, backHref: `/plan/${date}/${slot}/${slug}${fromQuery(from)}` })).join('\n')}
     ${groups.length === 0 && !(carryover && carryover.length) ? '<p class="meal__empty">No dishes fit this course for this meal.</p>' : ''}
-    <div class="actions"><a class="btn" href="${hubHref}">Skip ${escapeHtml(row.label.toLowerCase())}</a></div>
+    <div class="actions"><a class="btn" href="${hubHref}">Skip ${escapeHtml(row.label.toLowerCase())}</a>
+      ${locked ? '' : '<a class="btn btn--quiet" href="/kitchen/pairs">Missing a dish or a style? Add it in “What goes with what”</a>'}</div>
     ${sheetsHtml()}
   </div>
   ${plannerScript()}`;
   return pageShell({ title: row.label, activeTab: 'plan', bodyHtml: body, editor, back: { href: hubHref, label: meta.title } });
 }
 
-function renderWizardItems({ date, slot, row, rowSlug: slug, familyName, items, editor = null, locked = false }) {
+function renderWizardItems({ date, slot, row, rowSlug: slug, familyId = null, familyName, items, editor = null, locked = false }) {
   const meta = SLOT_META[slot] || { title: slot };
   const hubHref = `/plan/${date}/${slot}`;
   const body = `
@@ -239,7 +246,7 @@ function renderWizardItems({ date, slot, row, rowSlug: slug, familyName, items, 
       <h1>${escapeHtml(familyName)}</h1>
     </header>
     ${locked ? `<div class="notice" role="status">${LOCKED_MESSAGE}</div>` : ''}
-    <div>${items.map((i) => itemHtml(i, { slug, locked, collapses: !!row.collapses_pattern, familyName, familyCount: items.length })).join('')}</div>
+    <div>${items.map((i) => itemHtml(i, { slug, locked, collapses: !!row.collapses_pattern, familyName, familyCount: items.length, familyId })).join('')}</div>
     <div class="actions"><a class="btn" href="/plan/${date}/${slot}/${slug}">Skip</a></div>
     ${sheetsHtml()}
   </div>
@@ -284,6 +291,7 @@ function sheetsHtml() {
             </button>
           </template>
           <button class="btn btn--quiet btn--block" style="margin-top:var(--s-2)" @click="rejectDish = null">Just not today</button>
+          <a class="btn btn--quiet btn--block" x-show="rejectDish.familyId" :href="'/kitchen/pairs/style/' + rejectDish.familyId + '?back=' + encodeURIComponent(location.pathname + location.search)">See every vegetable for <span x-text="rejectDish.family" style="margin-left:4px"></span></a>
         </div>
       </div>
     </template>
@@ -397,9 +405,9 @@ function plannerScript() {
             if (btn) btn.disabled = data.status === 'blocked';
           });
         },
-        async reject(dishItemId, name, family, familyCount) {
+        async reject(dishItemId, name, family, familyCount, familyId) {
           if (this.busy) return;
-          this.rejectDish = { id: dishItemId, name, family, familyCount };
+          this.rejectDish = { id: dishItemId, name, family, familyCount, familyId };
           this.rejectPrimaryIngredients = [];
           this.rejectIngredientsLoading = true;
           try {

@@ -38,6 +38,13 @@ function knowledgeEventsRouter(db) {
 
     const oldValue = event.old_value ? JSON.parse(event.old_value) : null;
     const newValue = event.new_value ? JSON.parse(event.new_value) : null;
+    // Dishes added/removed in "What goes with what" carry their ingredient
+    // links as `_ingredients` (not a column): split them off here and replay
+    // them alongside the row, so undo never leaves a dish without its vegetable
+    // or trips the dish_item_ingredients foreign key.
+    const oldLinks = oldValue && oldValue._ingredients;
+    if (oldValue) delete oldValue._ingredients;
+    if (newValue) delete newValue._ingredients;
     const table = event.table_name;
     const rowId = event.row_id;
 
@@ -47,6 +54,7 @@ function knowledgeEventsRouter(db) {
 
       if (oldValue === null && newValue !== null) {
         // was a create -> undo deletes
+        if (table === 'dish_items') db.prepare('DELETE FROM dish_item_ingredients WHERE dish_item_id = ?').run(rowId);
         db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(rowId);
         after = null;
       } else if (newValue === null && oldValue !== null) {
@@ -56,6 +64,11 @@ function knowledgeEventsRouter(db) {
         db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(
           ...cols.map((c) => oldValue[c])
         );
+        if (table === 'dish_items' && Array.isArray(oldLinks)) {
+          for (const l of oldLinks) {
+            db.prepare('INSERT OR IGNORE INTO dish_item_ingredients (dish_item_id, ingredient_id, role) VALUES (?, ?, ?)').run(rowId, l.ingredient_id, l.role);
+          }
+        }
         after = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(rowId);
       } else {
         // was an update -> undo writes old_value's fields back. On versioned

@@ -41,6 +41,7 @@ const { getSpecialDaysData } = require('./data/specialDays');
 const { getDisplayShoppingData } = require('./routes/display');
 const { ingredientsForRange } = require('./routes/shopping');
 const { pageRouter: wizardPageRouter, apiRouter: wizardApiRouter } = require('./routes/wizard');
+const { pageRouter: pairsPageRouter, apiRouter: pairsApiRouter } = require('./routes/pairings');
 
 // Builds the full route tree for one household's db -- everything that used to
 // live directly in createApp before Phase 6b, unchanged, just parameterized on
@@ -82,6 +83,8 @@ function buildHouseholdRoutes(db) {
   // Guided plan wizard (Phase 4b Amendment §2/§8) — real server-rendered pages
   // under /plan/:date/:slot[...] — the sole entry point for planning a slot.
   router.use('/plan', wizardPageRouter(db));
+  // "What goes with what" — vegetable ↔ dish-style pairing (PK 2026-12).
+  router.use('/kitchen/pairs', pairsPageRouter(db));
 
   // HTML error page for every page route above (Today/Plan/Shopping/Knowledge/
   // Special Days/the wizard) — must be mounted after them and before any /api
@@ -112,6 +115,7 @@ function buildHouseholdRoutes(db) {
   api.use('/special_day_dates', specialDayDatesRouter(db));
   api.use('/special_day_assignments', specialDayAssignmentsRouter(db));
   api.use('/wizard', wizardApiRouter(db));
+  api.use('/pairings', pairsApiRouter(db));
 
   router.use('/api', api);
   router.use('/api', errorHandler);

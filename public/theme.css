@@ -1068,3 +1068,29 @@ body.kiosk { padding-bottom: var(--s-10); }
 .rtick__for { display: block; font-size: 12px; color: var(--ink-2); margin-top: 2px; }
 .who { display: inline-flex; align-items: center; gap: 6px; }
 .who i { width: 18px; height: 18px; border-radius: 50%; background: var(--pill); color: var(--on-pill); font-style: normal; font-size: 8px; font-weight: 800; display: grid; place-items: center; }
+
+/* "What goes with what" — three states, readable without colour alone (✓/✕
+   glyph + label). */
+.pair-tile { min-height: 156px; }
+.pair-tile__state { font-size: 11px; font-weight: 700; letter-spacing: 0.04em; color: var(--ink-2); margin-top: 2px; }
+.pair-tile[data-state="goes"] { background: var(--tint-noon); box-shadow: inset 0 0 0 2px var(--leaf); }
+.pair-tile[data-state="goes"] .pair-tile__state { color: var(--leaf); }
+.pair-tile[data-state="goes"]::after, .pair-tile[data-state="never"]::after {
+  position: absolute; top: 8px; right: 10px; width: 20px; height: 20px; border-radius: 50%;
+  display: grid; place-items: center; font-size: 12px; font-weight: 800;
+}
+.pair-tile[data-state="goes"]::after { content: "✓"; background: var(--leaf); color: var(--on-leaf); }
+.pair-tile[data-state="never"] { background: var(--chilli-wash); box-shadow: inset 0 0 0 2px var(--chilli); }
+.pair-tile[data-state="never"]::after { content: "✕"; background: var(--chilli); color: #fff; }
+.pair-tile[data-state="never"] .thumb { filter: grayscale(0.85); opacity: 0.6; }
+.pair-tile[data-state="never"] .pair-tile__state { color: var(--chilli); }
+.pair-legend { display: flex; flex-wrap: wrap; gap: var(--s-2); margin: 0 0 var(--s-2); }
+.pair-key { font-size: 12px; font-weight: 650; padding: 4px 10px; border-radius: var(--r-pill); box-shadow: inset 0 0 0 1px var(--rule-strong); color: var(--ink-2); }
+.pair-key--goes { box-shadow: inset 0 0 0 1.5px var(--leaf); color: var(--leaf); background: var(--tint-noon); }
+.pair-key--never { box-shadow: inset 0 0 0 1.5px var(--chilli); color: var(--chilli); background: var(--chilli-wash); }
+.pair-pill { flex: none; min-width: 104px; min-height: 40px; padding: 0 var(--s-3); border: 0; border-radius: var(--r-pill); font-size: 13px; font-weight: 700; cursor: pointer; background: transparent; color: var(--ink-2); box-shadow: inset 0 0 0 1px var(--rule-strong); }
+.pair-pill[data-state="goes"] { background: var(--tint-noon); color: var(--leaf); box-shadow: inset 0 0 0 1.5px var(--leaf); }
+.pair-pill[data-state="goes"]::before { content: "✓ "; }
+.pair-pill[data-state="never"] { background: var(--chilli-wash); color: var(--chilli); box-shadow: inset 0 0 0 1.5px var(--chilli); }
+.pair-pill[data-state="never"]::before { content: "✕ "; }
+a.tile { color: inherit; }

@@ -98,7 +98,7 @@ function renderKnowledge(data, { editor = null } = {}) {
   const body = `
   <div x-data="knowledgeView(${jsonForAttr(clientData)})">
     <h1>Knowledge</h1>
-    <p><a href="/special-days">Special days →</a></p>
+    <p><a href="/kitchen/pairs">What goes with what →</a> &nbsp; <a href="/special-days">Special days →</a></p>
 
     <div style="display:flex; gap: var(--space-2); flex-wrap:wrap; margin-bottom: var(--space-4);">
       <button class="btn" :class="{ 'btn-primary': tab === 'ingredient' }" @click="tab = 'ingredient'">Ingredient rules</button>
