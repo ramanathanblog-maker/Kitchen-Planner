@@ -10,7 +10,7 @@
 //   /plan/:date/:slot/:row            course list: search + every dish grouped by
 //                                     class/family, blocked ones visible with why.
 //   /plan/:date/:slot/:row/:familyId  one family's dishes (old deep links).
-const { pageShell, escapeHtml, jsonForAttr, dishName, thumbHtml, ICONS, SLOT_META } = require('./layout');
+const { pageShell, escapeHtml, jsonForAttr, dishName, thumbHtml, tileNameClass, tamilBreakHints, ICONS, SLOT_META } = require('./layout');
 const { rowSlug } = require('../data/wizard');
 const { formatDateHuman } = require('../data/dates');
 
@@ -57,7 +57,7 @@ function picksHtml(row, slug, moreHref) {
     .map(
       (p) => `<button class="pick" :disabled="busy" @click="choose(${p.dishItemId}, ${jsonForAttr(slug)}, ${row.collapses_pattern ? 'true' : 'false'})"${
         p.note ? ` title="${escapeHtml(p.note)}"` : ''
-      }>${dishName(p)}${p.status === 'warn' ? '<span class="pick__flag">not ideal</span>' : ''}</button>`
+      }>${dishName(p)}${p.usesHave ? '<span class="pick__flag" style="color:var(--leaf)">uses what you have</span>' : ''}${p.status === 'warn' ? '<span class="pick__flag">not ideal</span>' : ''}</button>`
     )
     .join('');
   return `<div class="picks">${picks}<a class="pick pick--more" href="${moreHref}">More</a></div>`;
@@ -118,10 +118,22 @@ function renderWizardHub(hub, { locked = false, editor = null, back = { href: '/
          <a class="btn btn--quiet" href="${back.href}">Done</a>`
       : `<a class="btn btn-ink btn--block" href="${back.href}">Done</a>`;
 
+  const have = hub.have || [];
+  const haveIds = have.map((h) => h.id);
+  const kitchenHref = `/plan/${date}/${slot}/kitchen?${[from ? `from=${encodeURIComponent(from)}` : '', haveIds.length ? `have=${haveIds.join(',')}` : ''].filter(Boolean).join('&')}`;
+  const haveHtml = have.length
+    ? `<p class="notice notice--leaf" style="justify-content:space-between;align-items:center">
+        <span>Using what you have: ${have.map((h) => escapeHtml(h.name_ta || h.name_en)).join(', ')}</span>
+        <a href="/plan/${date}/${slot}${fromQuery(from)}" style="color:inherit;font-weight:700">Clear</a></p>`
+    : '';
   const body = `
-  <div x-data="plannerView(${jsonForAttr({ date, slot, hub: `/plan/${date}/${slot}${fromQuery(from)}` })})">
-    <p class="eyebrow" style="margin:0 0 var(--s-3)">${longDate(date)}</p>
+  <div x-data="plannerView(${jsonForAttr({ date, slot, have: haveIds, hub: `/plan/${date}/${slot}${fromQuery(from)}` })})">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:var(--s-2);margin:0 0 var(--s-3)">
+      <p class="eyebrow" style="margin:0">${longDate(date)}</p>
+      ${locked ? '' : `<a class="pill-small" href="${kitchenHref}">What’s in the kitchen?</a>`}
+    </div>
     <nav class="seg" aria-label="Meal">${seg}</nav>
+    ${haveHtml}
     <h1 class="visually-hidden">${meta.title}</h1>
     ${specialDayRibbon(hub.specialDay)}
     ${locked ? `<div class="notice" role="status">${LOCKED_MESSAGE}</div>` : ''}
@@ -254,6 +266,75 @@ function renderWizardItems({ date, slot, row, rowSlug: slug, familyId = null, fa
   return pageShell({ title: familyName, activeTab: 'plan', bodyHtml: body, editor, back: { href: `/plan/${date}/${slot}/${slug}`, label: row.label } });
 }
 
+// ---------- "What's in the kitchen?" ----------
+
+const KITCHEN_TABS = [
+  { key: 'veg', label: 'Vegetables', match: (c) => c === 'vegetable' },
+  { key: 'greens', label: 'Greens', match: (c) => c === 'greens' },
+  { key: 'other', label: 'Dal & more', match: (c) => c !== 'vegetable' && c !== 'greens' },
+];
+
+// Tap what's in the kitchen; the meal screen then ranks dishes that use it
+// first. A filter for this visit (remembered on this phone for a few hours),
+// never a stock record.
+function renderKitchenPicker({ date, slot, ingredients, uses, selected, from = '', editor = null }) {
+  const meta = SLOT_META[slot] || { title: slot };
+  const useful = ingredients.filter((i) => uses[i.id] && uses[i.id].length);
+  const hubBase = `/plan/${date}/${slot}${fromQuery(from)}`;
+  const tiles = (t) =>
+    useful
+      .filter((i) => t.match(i.category))
+      .map(
+        (i) => `<button class="tile" :aria-pressed="picked.includes(${i.id})" @click="toggle(${i.id})">
+          ${thumbHtml(i, { size: 'lg', round: true })}
+          <span class="${tileNameClass(i.name_ta || i.name_en)}">${tamilBreakHints(i.name_ta || i.name_en)}</span>
+          <span class="tile__en">${escapeHtml(i.name_en)}</span></button>`
+      )
+      .join('');
+  const body = `
+  <div x-data="kitchenView(${jsonForAttr({ selected, uses, hubBase, key: `kp-have-${date}-${slot}` })})">
+    <span class="eyebrow">${meta.title} · ${formatDateHuman(date)} · cook from what you have</span>
+    <h1 style="margin:var(--s-3) 0 var(--s-2);font-size:2.25rem">What’s in the kitchen?</h1>
+    <p class="muted small">Tap what you have. Suggestions use these first.</p>
+    <div class="seg" style="margin-top:var(--s-4)">${KITCHEN_TABS.map((t) => `<button :aria-pressed="tab === '${t.key}'" @click="tab = '${t.key}'">${t.label}</button>`).join('')}</div>
+    ${KITCHEN_TABS.map((t) => `<div class="tiles" x-show="tab === '${t.key}'"${t.key === 'veg' ? '' : ' x-cloak'}>${tiles(t)}</div>`).join('')}
+    <div class="actions" style="position:sticky;bottom:calc(var(--tab-bar-height) + env(safe-area-inset-bottom,0px) + var(--s-3));margin-top:var(--s-6)">
+      <a class="btn btn-ink btn--block" :href="target()" x-text="label()">Show dishes</a>
+    </div>
+  </div>
+  <script src="/alpine.min.js" defer></script>
+  <script>
+    function kitchenView(cfg) {
+      let picked = cfg.selected.slice();
+      if (!picked.length) {
+        try { const saved = JSON.parse(localStorage.getItem(cfg.key) || 'null'); if (saved && Date.now() - saved.at < 6 * 3600e3) picked = saved.ids; } catch (e) {}
+      }
+      return {
+        tab: 'veg',
+        picked,
+        toggle(id) {
+          this.picked = this.picked.includes(id) ? this.picked.filter((x) => x !== id) : [...this.picked, id];
+          try { localStorage.setItem(cfg.key, JSON.stringify({ at: Date.now(), ids: this.picked })); } catch (e) {}
+        },
+        count() {
+          const dishes = new Set();
+          for (const id of this.picked) for (const d of (cfg.uses[id] || [])) dishes.add(d);
+          return dishes.size;
+        },
+        label() {
+          if (!this.picked.length) return 'Back without a filter';
+          const n = this.count();
+          return 'Show ' + n + ' dish' + (n === 1 ? '' : 'es') + ' with these';
+        },
+        target() {
+          return cfg.hubBase + (this.picked.length ? (cfg.hubBase.includes('?') ? '&' : '?') + 'have=' + this.picked.join(',') : '');
+        },
+      };
+    }
+  </script>`;
+  return pageShell({ title: 'What’s in the kitchen?', activeTab: 'plan', bodyHtml: body, editor, back: { href: hubBase, label: meta.title } });
+}
+
 // ---------- Shared sheets + client behaviour ----------
 
 function sheetsHtml() {
@@ -363,7 +444,7 @@ function plannerScript() {
           if (this.busy) return;
           this.busy = true;
           try {
-            const res = await kpPost('/api/wizard/fill', { date: cfg.date, slot: cfg.slot });
+            const res = await kpPost('/api/wizard/fill', { date: cfg.date, slot: cfg.slot, have: cfg.have || [] });
             if (res.ok) window.location.reload();
           } finally {
             this.busy = false;
@@ -473,4 +554,4 @@ function plannerScript() {
   </script>`;
 }
 
-module.exports = { renderWizardHub, renderWizardRole, renderWizardItems, longDate, leadWarningText };
+module.exports = { renderWizardHub, renderWizardRole, renderWizardItems, renderKitchenPicker, longDate, leadWarningText };

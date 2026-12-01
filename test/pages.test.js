@@ -50,7 +50,7 @@ async function startServer() {
 
 const PAGES = [
   { path: '/', name: 'Today', marker: /todayView\(/ },
-  { path: '/plan', name: 'Plan', marker: /Guided plan/ },
+  { path: '/plan', name: 'Plan', marker: /weekView\(/ },
   { path: '/shopping', name: 'Shopping', marker: /shoppingView\(\)/ },
   { path: '/knowledge', name: 'Knowledge', marker: /knowledgeView\(/ },
   { path: '/special-days', name: 'Special days', marker: /specialDaysView\(\)/ },
@@ -252,11 +252,14 @@ test('Today page: logging a slot as eaten (one-tap "as-is" path) copies planned 
     });
     assert.equal(planRes.status, 201);
 
-    // The Today page itself renders a primary "Log as eaten" button for a
-    // still-just-planned slot, and a secondary "Make changes" button.
+    // The Today page itself renders a primary one-tap button for a
+    // still-just-planned slot, and secondary override/change actions.
     const todayHtml = await (await fetch(`${ctx.base}/`, { headers: { Cookie: cookie } })).text();
-    assert.match(todayHtml, /Log as eaten/);
-    assert.match(todayHtml, /Make changes/);
+    // 2026-12 redesign labels: "Eaten as planned" (one tap, whole meal),
+    // "Something else was eaten" (override), "Change" (re-plan).
+    assert.match(todayHtml, /Eaten as planned/);
+    assert.match(todayHtml, /Something else was eaten/);
+    assert.match(todayHtml, />Change</);
 
     // The Today page's "Log as eaten" button calls this single server-side
     // route (src/routes/serve.js) — one transaction covering every planned dish

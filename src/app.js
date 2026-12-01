@@ -13,7 +13,7 @@ const { editorMiddleware, readEditorFromCookie } = require('./routes/editor');
 const { resolveHouseholdRequest } = require('./routes/household');
 const { createAccessIdentityMiddleware } = require('./routes/access');
 const { errorHandler, pageErrorHandler } = require('./routes/errors');
-const { dateFieldsMiddleware } = require('./routes/validate');
+const { dateFieldsMiddleware, isValidDate } = require('./routes/validate');
 const { ingredientsRouter } = require('./routes/ingredients');
 const { familiesRouter } = require('./routes/families');
 const { itemsRouter } = require('./routes/items');
@@ -28,14 +28,14 @@ const { displayRouter } = require('./routes/display');
 const { specialDayTypesRouter, specialDayDatesRouter, specialDayAssignmentsRouter } = require('./routes/specialDays');
 const { renderPickEditor } = require('./views/pickEditor');
 const { renderToday } = require('./views/today');
-const { renderPlan } = require('./views/plan');
+const { renderWeek } = require('./views/plan');
 const { renderShopping } = require('./views/shopping');
 const { renderKnowledge } = require('./views/knowledge');
 const { renderSpecialDays } = require('./views/specialDays');
 const { renderKiosk } = require('./views/kiosk');
-const { todayStr, addDays } = require('./data/dates');
-const { getTodayData } = require('./data/today');
-const { getPlanData } = require('./data/plan');
+const { todayStr, addDays, IST_OFFSET_MS } = require('./data/dates');
+const { getTodayData, getTodayDetail } = require('./data/today');
+const { getWeekData } = require('./data/plan');
 const { getKnowledgeData } = require('./data/knowledge');
 const { getSpecialDaysData } = require('./data/specialDays');
 const { getDisplayShoppingData } = require('./routes/display');
@@ -43,6 +43,8 @@ const { ingredientsForRange } = require('./routes/shopping');
 const { pageRouter: wizardPageRouter, apiRouter: wizardApiRouter } = require('./routes/wizard');
 const { pageRouter: pairsPageRouter, apiRouter: pairsApiRouter } = require('./routes/pairings');
 const { suggestTamil } = require('./data/tamil');
+const { kidsRouter } = require('./routes/kids');
+const { getShoppingData, shareText } = require('./data/shopping');
 
 // Builds the full route tree for one household's db -- everything that used to
 // live directly in createApp before Phase 6b, unchanged, just parameterized on
@@ -56,24 +58,32 @@ function buildHouseholdRoutes(db) {
   router.get('/pick-editor', (req, res) => {
     res.type('html').send(renderPickEditor());
   });
+  // Today, or any other day via ?date= (to log/correct what was eaten).
   router.get('/', (req, res) => {
-    res.type('html').send(renderToday(getTodayData(db, todayStr()), { editor: readEditorFromCookie(req) }));
+    const today = todayStr();
+    const date = isValidDate(req.query.date) ? req.query.date : today;
+    const ist = new Date(Date.now() + IST_OFFSET_MS);
+    res.type('html').send(renderToday(getTodayDetail(db, date), {
+      editor: readEditorFromCookie(req),
+      today,
+      istMinutes: ist.getUTCHours() * 60 + ist.getUTCMinutes(),
+    }));
   });
+  // Week: ?start= (any day; default today) shows that day + the next six,
+  // ?day= picks which day's meals are open first.
   router.get('/plan', (req, res) => {
     const today = todayStr();
-    const days = Array.from({ length: 7 }, (_, i) => addDays(today, i));
-    const { itemsById, plans, compositionWarnings } = getPlanData(db, days[0], days[6]);
-    res.type('html').send(renderPlan({ days, plans, itemsById, compositionWarnings, editor: readEditorFromCookie(req) }));
+    const start = isValidDate(req.query.start) ? req.query.start : today;
+    const week = getWeekData(db, { start, today });
+    const inWeek = (d) => d >= start && d <= week.end;
+    const selected = isValidDate(req.query.day) && inWeek(req.query.day) ? req.query.day : inWeek(today) ? today : start;
+    res.type('html').send(renderWeek(week, { editor: readEditorFromCookie(req), today, selected }));
   });
   router.get('/shopping', (req, res) => {
-    const today = todayStr();
-    const tomorrow = addDays(today, 1);
-    const weekEnd = addDays(today, 7);
-    const data = {
-      tomorrow: { date: tomorrow, ...ingredientsForRange(db, tomorrow, tomorrow) },
-      week: { from: tomorrow, to: weekEnd, ...ingredientsForRange(db, tomorrow, weekEnd) },
-    };
-    res.type('html').send(renderShopping(data, { editor: readEditorFromCookie(req) }));
+    const view = req.query.view === 'week' ? 'week' : 'tomorrow';
+    const data = getShoppingData(db, { today: todayStr(), view });
+    const title = view === 'week' ? 'Shopping — rest of the week' : 'Shopping for tomorrow';
+    res.type('html').send(renderShopping(data, { editor: readEditorFromCookie(req), share: shareText(data, { title }) }));
   });
   router.get('/knowledge', (req, res) => {
     res.type('html').send(renderKnowledge(getKnowledgeData(db), { editor: readEditorFromCookie(req) }));
@@ -117,6 +127,7 @@ function buildHouseholdRoutes(db) {
   api.use('/special_day_assignments', specialDayAssignmentsRouter(db));
   api.use('/wizard', wizardApiRouter(db));
   api.use('/pairings', pairsApiRouter(db));
+  api.use('/kids', kidsRouter(db));
   // Automatic Tamil suggestion for a typed romanised name (PK 2026-12).
   api.get('/tamil', (req, res) => {
     res.json(suggestTamil(db, String(req.query.text || '').slice(0, 120)));

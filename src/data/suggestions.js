@@ -12,6 +12,12 @@
 //              repertoire (incl. an imported archive) floats up
 //   jitter     a stable 0..1 hash of (date, slot, dish) so ties vary day to day
 //              but don't shuffle on every reload
+//   have       +2.5 when the dish's main vegetable is one you said is in the
+//              kitchen today ("What's in the kitchen?", a filter, not stock)
+//   reuse      +0.6 when its main vegetable is already on this week's plan
+//              (fewer different vegetables to buy; the engine's 3-day gap for a
+//              vegetable still applies, so this never means back-to-back)
+//   kids       at noon: +0.8 per recent kids' swap-in, −1.0 per remembered skip
 // Placeholder taxonomy rows (cookies 1-3, bento) are never offered as picks.
 const { candidateItemsForRole, evaluateItemsForLeaf, chosenForRole } = require('./wizard');
 const { getSlotPattern } = require('./mealPatterns');
@@ -55,7 +61,24 @@ function historyAround(db, { date, slot }) {
       .all(addDays(date, -365), date)
       .map((r) => [r.dish_item_id, r.n])
   );
-  return { near, counts };
+  // Main vegetable(s) per dish, and the vegetables already on this week's plan.
+  const primary = new Map();
+  for (const r of db.prepare("SELECT dish_item_id, ingredient_id FROM dish_item_ingredients WHERE role = 'primary'").all()) {
+    if (!primary.has(r.dish_item_id)) primary.set(r.dish_item_id, []);
+    primary.get(r.dish_item_id).push(r.ingredient_id);
+  }
+  const weekVeg = new Set(
+    db
+      .prepare(
+        `SELECT DISTINCT dii.ingredient_id FROM plans p JOIN dish_item_ingredients dii ON dii.dish_item_id = p.dish_item_id
+         WHERE p.date BETWEEN ? AND ? AND NOT (p.date = ? AND p.slot = ?)`
+      )
+      .all(addDays(date, -6), addDays(date, 6), date, slot)
+      .map((r) => r.ingredient_id)
+  );
+  // Lazy require: kids.js uses hash01 from this file.
+  const kids = slot === 'noon' ? require('./kids').kidsSignal(db, date) : null;
+  return { near, counts, primary, weekVeg, kids, have: new Set() };
 }
 
 function scoreOf(item, { date, slot, history }) {
@@ -63,16 +86,23 @@ function scoreOf(item, { date, slot, history }) {
   if (status === undefined) return null;
   const dist = history.near.has(item.dishItemId) ? history.near.get(item.dishItemId) : NEVER_SEEN_DISTANCE;
   const familiar = Math.log1p(history.counts.get(item.dishItemId) || 0) * 0.6;
-  return status + Math.min(dist, 60) / 15 + familiar + hash01(`${date}|${slot}|${item.dishItemId}`);
+  const veg = (history.primary && history.primary.get(item.dishItemId)) || [];
+  const have = history.have && veg.some((v) => history.have.has(v)) ? 2.5 : 0;
+  const reuse = history.weekVeg && veg.some((v) => history.weekVeg.has(v)) ? 0.6 : 0;
+  const kids = history.kids
+    ? 0.8 * (history.kids.swappedIn.get(item.dishItemId) || 0) - 1.0 * (history.kids.skipped.get(item.dishItemId) || 0)
+    : 0;
+  return status + Math.min(dist, 60) / 15 + familiar + have + reuse + kids + hash01(`${date}|${slot}|${item.dishItemId}`);
 }
 
 // Ranked, choosable candidates for one hub row. `exclude` holds dish ids that
 // must not be offered (already chosen anywhere in this slot).
-function rankRow(db, { date, slot, row, exclude = new Set(), limit = 4, history = null }) {
+function rankRow(db, { date, slot, row, exclude = new Set(), limit = 4, history = null, have = null }) {
   const items = candidateItemsForRole(db, { slot, role: row.role, filterClass: row.filter_class })
     .filter((i) => !i.is_placeholder && !exclude.has(i.id));
   const meta = new Map(items.map((i) => [i.id, i]));
   const hist = history || historyAround(db, { date, slot });
+  if (have && have.size) hist.have = have;
   return evaluateItemsForLeaf(db, { date, slot, items })
     .map((e) => ({ ...e, score: scoreOf(e, { date, slot, history: hist }) }))
     .filter((e) => e.score !== null)
@@ -83,6 +113,7 @@ function rankRow(db, { date, slot, row, exclude = new Set(), limit = 4, history 
       name_en: e.dishName,
       name_ta: meta.get(e.dishItemId).name_ta,
       status: e.status,
+      usesHave: !!(hist.have && (hist.primary.get(e.dishItemId) || []).some((v) => hist.have.has(v))),
       note: e.status === 'warn' ? (e.findings.find((f) => f.severity === 'warn') || {}).message || null : null,
     }));
 }
@@ -98,9 +129,10 @@ function visibleRows(rows, chosenByRow) {
 }
 
 // Picks for every visible row that still has room.
-function picksForHub(db, { date, slot, rows, limit = 4 }) {
+function picksForHub(db, { date, slot, rows, limit = 4, have = null }) {
   const exclude = slotDishIds(db, { date, slot });
   const history = historyAround(db, { date, slot });
+  if (have && have.size) history.have = have;
   const out = new Map();
   for (const row of rows) {
     if ((row.chosen || []).length >= row.max) continue;
@@ -123,10 +155,10 @@ function autofillTargets(db, { date, slot }) {
 // Fills the autofill rows one at a time, re-ranking after each insert so the
 // engine sees what's already on the plate (lead dish, heaviness, repeats).
 // `insert(row, dishItemId)` is the caller's transactional writer.
-function fillSlot(db, { date, slot }, insert) {
+function fillSlot(db, { date, slot, have = null }, insert) {
   const filled = [];
   for (const row of autofillTargets(db, { date, slot })) {
-    const [best] = rankRow(db, { date, slot, row, exclude: slotDishIds(db, { date, slot }), limit: 1 });
+    const [best] = rankRow(db, { date, slot, row, exclude: slotDishIds(db, { date, slot }), limit: 1, have });
     if (!best) continue;
     insert(row, best.dishItemId);
     filled.push({ row: row.label, dishItemId: best.dishItemId, name_en: best.name_en });

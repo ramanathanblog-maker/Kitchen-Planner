@@ -8,7 +8,7 @@ function slotMenu(db, date, slot) {
 
   const actual = db
     .prepare(
-      `SELECT di.id, di.name_en, am.id AS row_id FROM actual_meals am JOIN dish_items di ON di.id = am.dish_item_id
+      `SELECT di.id, di.name_en, di.name_ta, am.id AS row_id FROM actual_meals am JOIN dish_items di ON di.id = am.dish_item_id
        WHERE am.date = ? AND am.slot = ? ORDER BY am.ordering`
     )
     .all(date, slot);
@@ -16,7 +16,7 @@ function slotMenu(db, date, slot) {
 
   const planned = db
     .prepare(
-      `SELECT di.id, di.name_en, p.id AS row_id FROM plans p JOIN dish_items di ON di.id = p.dish_item_id
+      `SELECT di.id, di.name_en, di.name_ta, p.id AS row_id FROM plans p JOIN dish_items di ON di.id = p.dish_item_id
        WHERE p.date = ? AND p.slot = ? ORDER BY p.ordering`
     )
     .all(date, slot);
@@ -48,4 +48,46 @@ function getTodayData(db, date) {
   };
 }
 
-module.exports = { getTodayData, slotMenu, specialDayFor };
+// Today screen (step 3): one meal with planned dishes *and* what was eaten,
+// side by side — a dish can be swiped to eaten on its own, so a meal can be
+// half-logged. state: none | planned | partial | eaten.
+function slotDetail(db, date, slot) {
+  const planned = db
+    .prepare(
+      `SELECT p.id AS plan_id, p.drafted, di.id, di.name_en, di.name_ta, di.meal_role,
+              (SELECT am.id FROM actual_meals am WHERE am.date = p.date AND am.slot = p.slot AND am.dish_item_id = p.dish_item_id) AS actual_id
+       FROM plans p JOIN dish_items di ON di.id = p.dish_item_id
+       WHERE p.date = ? AND p.slot = ? ORDER BY p.ordering, p.id`
+    )
+    .all(date, slot);
+  const plannedIds = new Set(planned.map((p) => p.id));
+  const extra = db
+    .prepare(
+      `SELECT am.id AS actual_id, di.id, di.name_en, di.name_ta, di.meal_role FROM actual_meals am
+       JOIN dish_items di ON di.id = am.dish_item_id WHERE am.date = ? AND am.slot = ? ORDER BY am.ordering, am.id`
+    )
+    .all(date, slot)
+    .filter((a) => !plannedIds.has(a.id));
+  const eatenCount = planned.filter((p) => p.actual_id).length + extra.length;
+  let state = 'none';
+  if (planned.length || extra.length) {
+    if (eatenCount === 0) state = 'planned';
+    else if (planned.every((p) => p.actual_id)) state = 'eaten';
+    else state = 'partial';
+  }
+  const kidsSwaps = db
+    .prepare('SELECT ks.swapped_dish_item_id AS id FROM kids_swaps ks WHERE ks.date = ? AND ks.slot = ?')
+    .all(date, slot)
+    .map((r) => r.id);
+  return { state, planned, extra, kidsSwaps: [...new Set(kidsSwaps)], compositionWarning: zeroLeadsWarning(db, { date, slot }) };
+}
+
+function getTodayDetail(db, date) {
+  return {
+    date,
+    special_day: specialDayFor(db, date),
+    slots: { morning: slotDetail(db, date, 'morning'), noon: slotDetail(db, date, 'noon'), night: slotDetail(db, date, 'night') },
+  };
+}
+
+module.exports = { getTodayData, getTodayDetail, slotDetail, slotMenu, specialDayFor };

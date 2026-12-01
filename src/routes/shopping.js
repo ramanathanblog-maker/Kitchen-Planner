@@ -7,6 +7,7 @@
 // entry: this flag had no storage table until migration 004).
 const express = require('express');
 const { assertRequired } = require('./validate');
+const { setTick, addItem, setItemDone, removeItem } = require('../data/shopping');
 
 function ingredientsForRange(db, from, to) {
   const rows = db
@@ -35,6 +36,23 @@ function shoppingRouter(db) {
       tomorrow: { date: from, ...ingredientsForRange(db, from, from) },
       week: { from, to, ...ingredientsForRange(db, from, to) },
     });
+  });
+
+  // Step 3 (2026-12): shared "got it" ticks (7 days) and hand-added items.
+  router.post('/ticks', (req, res) => {
+    const body = req.body || {};
+    assertRequired(body, ['ingredient_id']);
+    res.json(setTick(db, req.editor, { ingredientId: Number(body.ingredient_id), ticked: body.ticked !== false }));
+  });
+  router.post('/items', (req, res) => {
+    res.status(201).json(addItem(db, req.editor, req.body || {}));
+  });
+  router.post('/items/:id/done', (req, res) => {
+    res.json(setItemDone(db, req.editor, { id: Number(req.params.id), done: (req.body || {}).done !== false }));
+  });
+  router.delete('/items/:id', (req, res) => {
+    removeItem(db, Number(req.params.id));
+    res.status(204).end();
   });
 
   return router;

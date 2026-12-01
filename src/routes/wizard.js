@@ -27,10 +27,17 @@ const {
 const { picksForHub, rankRow, fillSlot, autofillTargets } = require('../data/suggestions');
 const { getTodayData } = require('../data/today');
 const { addDays } = require('../data/dates');
-const { renderWizardHub, renderWizardRole, renderWizardItems } = require('../views/wizard');
+const { renderWizardHub, renderWizardRole, renderWizardItems, renderKitchenPicker } = require('../views/wizard');
 
 // Where "back"/"Done" should go: the page the household came from (Today or
 // the week), carried as ?from=today|week. Anything else falls back to the week.
+// "What's in the kitchen?" selection, carried as ?have=12,40,7 (ingredient
+// ids). A filter for this visit only — never stored as stock.
+function parseHave(raw) {
+  const ids = String(raw || '').split(',').map(Number).filter((n) => Number.isInteger(n) && n > 0);
+  return new Set(ids.slice(0, 40));
+}
+
 function backTarget(req) {
   return req.query.from === 'today' ? { href: '/', label: 'Today', key: 'today' } : { href: '/plan', label: 'Week', key: 'week' };
 }
@@ -45,11 +52,33 @@ function pageRouter(db) {
     const hub = getHubData(db, { date, slot });
     const editor = readEditorFromCookie(req);
     const locked = date < todayStr() && editor !== 'PK';
-    const picks = locked ? new Map() : picksForHub(db, { date, slot, rows: hub.rows });
+    const have = parseHave(req.query.have);
+    const picks = locked ? new Map() : picksForHub(db, { date, slot, rows: hub.rows, have });
+    hub.have = [...have].map((id) => db.prepare('SELECT id, name_en, name_ta FROM ingredients WHERE id = ?').get(id)).filter(Boolean);
     hub.rows.forEach((row) => { row.picks = picks.get(row) || []; });
     hub.canAutofill = !locked && autofillTargets(db, { date, slot }).length > 0;
     hub.specialDay = getTodayData(db, date).special_day;
     res.type('html').send(renderWizardHub(hub, { locked, editor, back: backTarget(req) }));
+  });
+
+  // "What's in the kitchen?" tile picker for one meal; registered before the
+  // :rowSlug route so 'kitchen' never reads as a course.
+  router.get('/:date/:slot/kitchen', (req, res) => {
+    const { date, slot } = req.params;
+    assertValidDate(date);
+    assertInDomain(slot, 'slot', 'slot');
+    const ingredients = db.prepare('SELECT id, name_en, name_ta, category FROM ingredients ORDER BY name_en').all();
+    // For the live "Show N dishes" count: which plannable dishes in this meal
+    // use each ingredient as their main one.
+    const pattern = getSlotPattern(db, slot);
+    const dishIds = new Set();
+    for (const row of pattern.rows) for (const it of candidateItemsForRole(db, { slot, role: row.role, filterClass: row.filter_class })) if (!it.is_placeholder) dishIds.add(it.id);
+    const uses = {};
+    for (const r of db.prepare("SELECT dish_item_id, ingredient_id FROM dish_item_ingredients WHERE role = 'primary'").all()) {
+      if (!dishIds.has(r.dish_item_id)) continue;
+      (uses[r.ingredient_id] ||= []).push(r.dish_item_id);
+    }
+    res.type('html').send(renderKitchenPicker({ date, slot, ingredients, uses, selected: [...parseHave(req.query.have)], from: req.query.from || '', editor: readEditorFromCookie(req) }));
   });
 
   router.get('/:date/:slot/:rowSlug', (req, res) => {
@@ -275,8 +304,9 @@ function apiRouter(db) {
     assertRequired(body, ['date', 'slot']);
     assertInDomain(body.slot, 'slot', 'slot');
     assertPlanEditable(req.editor, body.date);
+    const have = parseHave(Array.isArray(body.have) ? body.have.join(',') : body.have);
     const filled = db.transaction(() =>
-      fillSlot(db, { date: body.date, slot: body.slot }, (row, dishItemId) =>
+      fillSlot(db, { date: body.date, slot: body.slot, have }, (row, dishItemId) =>
         insertChoice(db, req.editor, { date: body.date, slot: body.slot, row, dishItemId })
       )
     )();
