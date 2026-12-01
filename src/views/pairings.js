@@ -211,7 +211,10 @@ function renderIngredientPairs({ ingredient, classes, editor = null, back = '/ki
     <header class="page-head" style="margin-bottom:var(--s-4)">
       <span class="eyebrow">Where does it go?</span>
       <div style="display:flex;align-items:center;gap:var(--s-4);margin-top:var(--s-2)">${thumbHtml(ingredient, { size: 'lg', round: true })}
-        <div><h1 style="font-size:2rem">${escapeHtml(ingredient.name_ta || ingredient.name_en)}</h1><p class="muted" style="margin:4px 0 0">${escapeHtml(ingredient.name_en)}</p></div></div>
+        <div><h1 style="font-size:2rem">${escapeHtml(ingredient.name_ta || ingredient.name_en)}</h1><p class="muted" style="margin:4px 0 0">${escapeHtml(ingredient.name_en)}</p>
+          <div class="row-actions" style="margin-top:var(--s-2)"><button class="btn btn--quiet" style="padding:0" onclick="kpPickPhoto('ingredient', ${ingredient.id})">Use my own photo</button>${
+            ingredient.image && ingredient.image.startsWith('/photos/') ? `<button class="btn btn--quiet btn--danger" onclick="kpRemovePhoto('ingredient', ${ingredient.id})">Remove my photo</button>` : ''
+          }</div></div></div>
     </header>
     <p class="muted small" id="pair-counts" style="margin:0 0 var(--s-4)"></p>
     ${visible

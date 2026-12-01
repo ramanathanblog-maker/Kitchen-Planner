@@ -165,7 +165,7 @@ function itemHtml(item, { slug, locked, collapses, familyName, familyCount, fami
   const blocked = item.status === 'blocked';
   const warnFinding = item.status === 'warn' ? (item.findings || []).find((f) => f.severity === 'warn') : null;
   const reason = blocked ? item.reason || 'blocked' : warnFinding ? warnFinding.message : '';
-  const name = { name_en: item.dishName, name_ta: item.dishNameTa };
+  const name = { name_en: item.dishName, name_ta: item.dishNameTa, image: item.image };
   const disabled = blocked || locked;
   return `<div class="item" data-dish-item-id="${item.dishItemId}" data-search="${searchText(item.dishName, item.dishNameTa, familyName)}" x-show="matches($el)">
     <button class="item__choose" ${disabled ? 'disabled' : `:disabled="busy" @click="choose(${item.dishItemId}, ${jsonForAttr(slug)}, ${collapses ? 'true' : 'false'})"`}>
@@ -177,7 +177,7 @@ function itemHtml(item, { slug, locked, collapses, familyName, familyCount, fami
     </button>
     ${
       !locked && allowReject && !blocked
-        ? `<button class="btn btn--icon" :disabled="busy" @click="reject(${item.dishItemId}, ${jsonForAttr(item.dishName)}, ${jsonForAttr(styleLabel(familyName || ''))}, ${Number(familyCount) || 0}, ${Number(familyId) || 0})" aria-label="Not this one — ${escapeHtml(item.dishName)}">${ICONS.more}</button>`
+        ? `<button class="btn btn--icon" :disabled="busy" @click="reject(${item.dishItemId}, ${jsonForAttr(item.dishName)}, ${jsonForAttr(styleLabel(familyName || ''))}, ${Number(familyCount) || 0}, ${Number(familyId) || 0}, ${item.image && item.image.startsWith('/photos/') ? 'true' : 'false'})" aria-label="Not this one — ${escapeHtml(item.dishName)}">${ICONS.more}</button>`
         : ''
     }
   </div>`;
@@ -358,7 +358,7 @@ function sheetsHtml() {
     <template x-if="rejectDish">
       <div class="sheet-backdrop" @click.self="rejectDish = null">
         <div class="sheet sheet--static" role="dialog" aria-modal="true">
-          <span class="eyebrow">Not this one</span>
+          <span class="eyebrow">This dish</span>
           <h2 style="margin:8px 0 6px" x-text="rejectDish.name"></h2>
           <p class="muted small">Should the planner remember why? It applies to everyone in the house.</p>
           <button class="btn btn--block" style="justify-content:space-between;min-height:56px" :disabled="busy" @click="teachDishCooldown()">
@@ -372,6 +372,10 @@ function sheetsHtml() {
             </button>
           </template>
           <button class="btn btn--quiet btn--block" style="margin-top:var(--s-2)" @click="rejectDish = null">Just not today</button>
+          <div class="row-actions" style="justify-content:center;border-top:1px solid var(--rule);padding-top:var(--s-3);margin-top:var(--s-3)">
+            <button class="btn btn--quiet" @click="kpPickPhoto('dish', rejectDish.id)">Use my own photo</button>
+            <button class="btn btn--quiet btn--danger" x-show="rejectDish.ownPhoto" @click="kpRemovePhoto('dish', rejectDish.id)">Remove my photo</button>
+          </div>
           <a class="btn btn--quiet btn--block" x-show="rejectDish.familyId" :href="'/kitchen/pairs/style/' + rejectDish.familyId + '?back=' + encodeURIComponent(location.pathname + location.search)">See every vegetable for <span x-text="rejectDish.family" style="margin-left:4px"></span></a>
         </div>
       </div>
@@ -486,9 +490,9 @@ function plannerScript() {
             if (btn) btn.disabled = data.status === 'blocked';
           });
         },
-        async reject(dishItemId, name, family, familyCount, familyId) {
+        async reject(dishItemId, name, family, familyCount, familyId, ownPhoto) {
           if (this.busy) return;
-          this.rejectDish = { id: dishItemId, name, family, familyCount, familyId };
+          this.rejectDish = { id: dishItemId, name, family, familyCount, familyId, ownPhoto: !!ownPhoto };
           this.rejectPrimaryIngredients = [];
           this.rejectIngredientsLoading = true;
           try {

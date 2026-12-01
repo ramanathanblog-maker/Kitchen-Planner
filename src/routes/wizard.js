@@ -26,6 +26,7 @@ const {
 } = require('../data/wizard');
 const { picksForHub, rankRow, fillSlot, autofillTargets } = require('../data/suggestions');
 const { getTodayData } = require('../data/today');
+const { withImages } = require('../data/images');
 const { addDays } = require('../data/dates');
 const { renderWizardHub, renderWizardRole, renderWizardItems, renderKitchenPicker } = require('../views/wizard');
 
@@ -55,7 +56,10 @@ function pageRouter(db) {
     const have = parseHave(req.query.have);
     const picks = locked ? new Map() : picksForHub(db, { date, slot, rows: hub.rows, have });
     hub.have = [...have].map((id) => db.prepare('SELECT id, name_en, name_ta FROM ingredients WHERE id = ?').get(id)).filter(Boolean);
-    hub.rows.forEach((row) => { row.picks = picks.get(row) || []; });
+    hub.rows.forEach((row) => {
+      row.picks = picks.get(row) || [];
+      withImages(db, row.chosen, 'dish', 'dish_item_id');
+    });
     hub.canAutofill = !locked && autofillTargets(db, { date, slot }).length > 0;
     hub.specialDay = getTodayData(db, date).special_day;
     res.type('html').send(renderWizardHub(hub, { locked, editor, back: backTarget(req) }));
@@ -67,7 +71,7 @@ function pageRouter(db) {
     const { date, slot } = req.params;
     assertValidDate(date);
     assertInDomain(slot, 'slot', 'slot');
-    const ingredients = db.prepare('SELECT id, name_en, name_ta, category FROM ingredients ORDER BY name_en').all();
+    const ingredients = withImages(db, db.prepare('SELECT id, name_en, name_ta, category FROM ingredients ORDER BY name_en').all(), 'ingredient');
     // For the live "Show N dishes" count: which plannable dishes in this meal
     // use each ingredient as their main one.
     const pattern = getSlotPattern(db, slot);
@@ -138,7 +142,9 @@ function pageRouter(db) {
     if (row.offer_morning_carryover) {
       carryover = morningGravyCarryover(db, date);
     }
-    const chosen = chosenNow;
+    const chosen = withImages(db, chosenNow, 'dish', 'dish_item_id');
+    for (const g of groups) for (const fam of g.families) withImages(db, fam.evaluated, 'dish', 'dishItemId');
+    if (carryover) withImages(db, carryover, 'dish');
     const locked = date < todayStr() && editor !== 'PK';
     const picks = locked || (chosen.length >= row.max && !swapMode)
       ? []
@@ -160,7 +166,7 @@ function pageRouter(db) {
     const allItems = candidateItemsForRole(db, { slot, role: row.role, filterClass: row.filter_class });
     const items = allItems.filter((i) => i.family_id === familyId);
     if (items.length === 0) throw new ApiError(404, 'no items for this family/role/slot combination');
-    const evaluated = evaluateItemsForLeaf(db, { date, slot, items });
+    const evaluated = withImages(db, evaluateItemsForLeaf(db, { date, slot, items }), 'dish', 'dishItemId');
     const locked = date < todayStr() && editor !== 'PK';
     res.type('html').send(renderWizardItems({ date, slot, row, rowSlug: slug, familyId, familyName: items[0].family_name, familyNameTa: items[0].family_name_ta, items: evaluated, editor, locked }));
   });

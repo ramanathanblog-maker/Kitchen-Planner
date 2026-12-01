@@ -7,6 +7,7 @@ const { assertRequired } = require('./validate');
 const { ApiError } = require('./errors');
 const { readEditorFromCookie } = require('./editor');
 const { stylesByClass, gridForStyle, gridForIngredient, setPairing, createStyle, styleName } = require('../data/pairings');
+const { withImages } = require('../data/images');
 const { renderPairsIndex, renderStyleGrid, renderIngredientPairs } = require('../views/pairings');
 
 function safeBack(raw, fallback) {
@@ -17,7 +18,7 @@ function safeBack(raw, fallback) {
 function pageRouter(db) {
   const router = express.Router();
   router.get('/', (req, res) => {
-    const ingredients = db.prepare('SELECT id, name_en, name_ta, category FROM ingredients ORDER BY name_en').all();
+    const ingredients = withImages(db, db.prepare('SELECT id, name_en, name_ta, category FROM ingredients ORDER BY name_en').all(), 'ingredient');
     res.type('html').send(renderPairsIndex({ classes: stylesByClass(db), ingredients, editor: readEditorFromCookie(req), tab: req.query.tab === 'veg' ? 'veg' : 'dish' }));
   });
   router.get('/style/:id', (req, res) => {

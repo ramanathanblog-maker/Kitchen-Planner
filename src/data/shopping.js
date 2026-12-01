@@ -8,6 +8,7 @@
 const { addDays, formatDateHuman } = require('./dates');
 const { suggestTamil } = require('./tamil');
 const { ApiError } = require('../routes/errors');
+const { withImages } = require('./images');
 
 const TICK_DAYS = 7;
 const AISLES = [
@@ -82,7 +83,7 @@ function getShoppingData(db, { today, view = 'tomorrow', now = new Date() }) {
   const ticks = new Map(
     db.prepare('SELECT ingredient_id, ticked_by, ticked_at FROM shopping_ticks WHERE ticked_at >= ?').all(cutoff).map((t) => [t.ingredient_id, t])
   );
-  const needed = neededIngredients(db, range.from, range.to).map((e) => ({ ...e, for: forText(e), ticked: ticks.has(e.id) }));
+  const needed = withImages(db, neededIngredients(db, range.from, range.to).map((e) => ({ ...e, for: forText(e), ticked: ticks.has(e.id) })), 'ingredient');
   const aisles = AISLES.map((a) => ({ ...a, items: needed.filter((e) => aisleFor(e.category) === a) })).filter((a) => a.items.length);
   const manual = db
     .prepare('SELECT * FROM shopping_items WHERE done_at IS NULL OR done_at >= ? ORDER BY done_at IS NOT NULL, added_at DESC')

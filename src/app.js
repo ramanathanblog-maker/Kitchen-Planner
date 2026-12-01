@@ -46,6 +46,7 @@ const { suggestTamil } = require('./data/tamil');
 const { kidsRouter } = require('./routes/kids');
 const { getShoppingData, shareText } = require('./data/shopping');
 const { nowSlotFor } = require('./data/ha');
+const { photoPageRouter, photoApiRouter } = require('./routes/photos');
 
 // Builds the full route tree for one household's db -- everything that used to
 // live directly in createApp before Phase 6b, unchanged, just parameterized on
@@ -56,6 +57,7 @@ const { nowSlotFor } = require('./data/ha');
 function buildHouseholdRoutes(db) {
   const router = express.Router();
 
+  router.use(photoPageRouter(db));
   router.get('/pick-editor', (req, res) => {
     res.type('html').send(renderPickEditor());
   });
@@ -129,6 +131,7 @@ function buildHouseholdRoutes(db) {
   api.use('/wizard', wizardApiRouter(db));
   api.use('/pairings', pairsApiRouter(db));
   api.use('/kids', kidsRouter(db));
+  api.use('/photos', photoApiRouter(db));
   // Automatic Tamil suggestion for a typed romanised name (PK 2026-12).
   api.get('/tamil', (req, res) => {
     res.json(suggestTamil(db, String(req.query.text || '').slice(0, 120)));

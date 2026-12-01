@@ -149,6 +149,35 @@ function errorBannerScript() {
     }
     return res;
   }
+  // "Use my own photo": pick or take a photo, shrink it on the phone
+  // (≤ 1200 px JPEG) so uploads stay small on home WiFi, then upload.
+  function kpPickPhoto(kind, id) {
+    var input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+    input.onchange = async function () {
+      var file = input.files && input.files[0];
+      if (!file) return;
+      try {
+        var bmp = await createImageBitmap(file);
+        var scale = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+        var canvas = document.createElement('canvas');
+        canvas.width = Math.round(bmp.width * scale);
+        canvas.height = Math.round(bmp.height * scale);
+        canvas.getContext('2d').drawImage(bmp, 0, 0, canvas.width, canvas.height);
+        var blob = await new Promise(function (r) { canvas.toBlob(r, 'image/jpeg', 0.82); });
+        var res = await kpFetch('/api/photos/' + kind + '/' + id, { method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob });
+        if (res.ok) location.reload();
+      } catch (e) {
+        kpShowError('That photo could not be used — try another.');
+      }
+    };
+    input.click();
+  }
+  async function kpRemovePhoto(kind, id) {
+    var res = await kpFetch('/api/photos/' + kind + '/' + id, { method: 'DELETE' });
+    if (res.ok) location.reload();
+  }
   function kpPost(url, body) {
     return kpFetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) });
   }
@@ -249,6 +278,8 @@ function tamilBreakHints(text) {
 }
 function thumbHtml(row, { src = null, size = '', round = false, ta = 'name_ta', en = 'name_en' } = {}) {
   const cls = ['thumb', size ? `thumb--${size}` : '', round ? 'thumb--round' : ''].filter(Boolean).join(' ');
+  // row.image is set by src/data/images.js withImages() (own photo → library).
+  src = src || (row && row.image) || null;
   if (src) return `<span class="${cls}"><img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async"></span>`;
   const label = (row && (row[ta] || row[en])) || '';
   return `<span class="${cls} thumb--mono ${monoClass(row && (row[en] || row[ta]))}" aria-hidden="true">${escapeHtml(firstGrapheme(label))}</span>`;

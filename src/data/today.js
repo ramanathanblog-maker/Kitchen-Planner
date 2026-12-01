@@ -1,4 +1,5 @@
 const { zeroLeadsWarning } = require('../engine/slotComposition');
+const { withImages } = require('./images');
 
 // Pure DB-read functions for "today's menu" — shared by GET /api/display/today
 // (src/routes/display.js) and the server-rendered Today/kiosk pages, so both call
@@ -75,6 +76,8 @@ function slotDetail(db, date, slot) {
     else if (planned.every((p) => p.actual_id)) state = 'eaten';
     else state = 'partial';
   }
+  withImages(db, planned, 'dish');
+  withImages(db, extra, 'dish');
   const kidsSwaps = db
     .prepare('SELECT ks.swapped_dish_item_id AS id FROM kids_swaps ks WHERE ks.date = ? AND ks.slot = ?')
     .all(date, slot)

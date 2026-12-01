@@ -15,6 +15,7 @@
 const { logEvent } = require('../routes/resource');
 const { ApiError } = require('../routes/errors');
 const { suggestTamil } = require('./tamil');
+const { withImages } = require('./images');
 
 const NEVER_VERDICTS = new Set(['never', 'avoid']);
 const VEG_CATEGORIES = ['vegetable', 'greens'];
@@ -83,6 +84,7 @@ function gridForStyle(db, familyId) {
     const s = stateOf(db, familyId, ing.id);
     return { ...ing, state: s.state, dishName: s.dish ? s.dish.name_en : null };
   });
+  withImages(db, cells, 'ingredient');
   return { family: { id: family.id, name: styleName(family), name_ta: family.name_ta, className: styleName(cls) }, cells };
 }
 
@@ -90,6 +92,7 @@ function gridForStyle(db, familyId) {
 function gridForIngredient(db, ingredientId) {
   const ingredient = db.prepare('SELECT id, name_en, name_ta, category FROM ingredients WHERE id = ?').get(ingredientId);
   if (!ingredient) throw new ApiError(404, 'unknown ingredient');
+  withImages(db, [ingredient], 'ingredient');
   const classes = stylesByClass(db).map((cls) => ({
     ...cls,
     styles: cls.styles.map((st) => {
