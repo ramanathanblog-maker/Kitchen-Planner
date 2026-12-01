@@ -207,3 +207,4 @@ PK's answers:
 Open:
 - Image sourcing. This environment can't reach stock-photo sites, and per-dish photos of 199 home dishes mostly don't exist. The proposal is one photo per family or class as the default, with dish-level overrides.
 - The HA card form and where HA runs.
+- **Follow-up answers (PK):** kids-swap "remember the kids skipped this" is **ticked by default**. Everyday core is **morning gravy, rasam, kootu, kari; noon tiffin + chutney** (the `autofill` rows in migration 011). Shopping "got it" ticks **clear after 7 days**. Illustration style: **watercolour botanical on cream**. Weekly auto-draft: **Friday 7 PM IST**.
