@@ -27,7 +27,9 @@ test('resolver order: own photo → library dish → library family → main veg
     reloadLibrary();
     const before = img();
     put(`veg/${carrot}.webp`); reloadLibrary();
-    assert.equal(img(), `/img/library/veg/${carrot}.webp`, 'falls back to the main vegetable');
+    // The library may already hold a real carrot illustration (png) — either
+    // file is the main vegetable's picture.
+    assert.ok(img().startsWith(`/img/library/veg/${carrot}.`), 'falls back to the main vegetable');
     put(`family/${kari.fam}.jpg`); reloadLibrary();
     assert.equal(img(), `/img/library/family/${kari.fam}.jpg`, 'style photo beats the vegetable');
     put(`dish/${kari.external_id}.jpg`); reloadLibrary();
