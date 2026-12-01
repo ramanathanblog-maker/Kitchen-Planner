@@ -49,7 +49,8 @@ function descendantLeafFamilyIds(db, classRowId) {
 function candidateItemsForRole(db, { slot, role, filterClass }) {
   const rows = db
     .prepare(
-      `SELECT di.id, di.name_en, di.family_id, df.name_en AS family_name, df.slot_fit, df.parent_id
+      `SELECT di.id, di.name_en, di.name_ta, di.is_placeholder, di.family_id, df.name_en AS family_name,
+              df.name_ta AS family_name_ta, df.slot_fit, df.parent_id
        FROM dish_items di JOIN dish_families df ON di.family_id = df.id
        WHERE di.meal_role = ?`
     )
@@ -71,9 +72,9 @@ function groupByClassAndFamily(db, items) {
   const classes = new Map(); // classId -> { id, name, families: Map(familyId -> {id,name,items:[]}) }
   for (const item of items) {
     const classRow = classRowForFamily(db, item.family_id) || { id: item.family_id, name_en: item.family_name };
-    if (!classes.has(classRow.id)) classes.set(classRow.id, { id: classRow.id, name: classRow.name_en, families: new Map() });
+    if (!classes.has(classRow.id)) classes.set(classRow.id, { id: classRow.id, name: classRow.name_en, name_ta: classRow.name_ta || null, families: new Map() });
     const cls = classes.get(classRow.id);
-    if (!cls.families.has(item.family_id)) cls.families.set(item.family_id, { id: item.family_id, name: item.family_name, items: [] });
+    if (!cls.families.has(item.family_id)) cls.families.set(item.family_id, { id: item.family_id, name: item.family_name, name_ta: item.family_name_ta || null, items: [] });
     cls.families.get(item.family_id).items.push(item);
   }
   return Array.from(classes.values()).map((c) => ({ ...c, families: Array.from(c.families.values()) }));
@@ -91,6 +92,8 @@ function evaluateItemsForLeaf(db, { date, slot, items }) {
     return {
       dishItemId: item.id,
       dishName: item.name_en,
+      dishNameTa: item.name_ta || null,
+      isPlaceholder: !!item.is_placeholder,
       familyName: item.family_name,
       status: result.status,
       reason: blockedFinding ? blockedFinding.message : null,
@@ -112,14 +115,14 @@ function deadEndItem(db, familyId) {
 function morningGravyCarryover(db, date) {
   const actual = db
     .prepare(
-      `SELECT di.id, di.name_en, di.family_id FROM actual_meals am JOIN dish_items di ON di.id = am.dish_item_id
+      `SELECT di.id, di.name_en, di.name_ta, di.family_id FROM actual_meals am JOIN dish_items di ON di.id = am.dish_item_id
        WHERE am.date = ? AND am.slot = 'morning' AND di.meal_role = 'main_gravy' ORDER BY am.ordering`
     )
     .all(date);
   if (actual.length > 0) return actual;
   return db
     .prepare(
-      `SELECT di.id, di.name_en, di.family_id FROM plans p JOIN dish_items di ON di.id = p.dish_item_id
+      `SELECT di.id, di.name_en, di.name_ta, di.family_id FROM plans p JOIN dish_items di ON di.id = p.dish_item_id
        WHERE p.date = ? AND p.slot = 'morning' AND di.meal_role = 'main_gravy' ORDER BY p.ordering`
     )
     .all(date);
@@ -130,7 +133,7 @@ function morningGravyCarryover(db, date) {
 function chosenForRole(db, { date, slot, role, filterClass }) {
   const rows = db
     .prepare(
-      `SELECT p.id AS plan_id, p.ordering, di.id AS dish_item_id, di.name_en, di.family_id
+      `SELECT p.id AS plan_id, p.ordering, di.id AS dish_item_id, di.name_en, di.name_ta, di.family_id
        FROM plans p JOIN dish_items di ON di.id = p.dish_item_id
        WHERE p.date = ? AND p.slot = ? AND di.meal_role = ? ORDER BY p.ordering`
     )

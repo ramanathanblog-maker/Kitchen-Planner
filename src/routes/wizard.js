@@ -24,7 +24,16 @@ const {
   getHubData,
   dishesClearedByCollapse,
 } = require('../data/wizard');
+const { picksForHub, rankRow, fillSlot, autofillTargets } = require('../data/suggestions');
+const { getTodayData } = require('../data/today');
+const { addDays } = require('../data/dates');
 const { renderWizardHub, renderWizardRole, renderWizardItems } = require('../views/wizard');
+
+// Where "back"/"Done" should go: the page the household came from (Today or
+// the week), carried as ?from=today|week. Anything else falls back to the week.
+function backTarget(req) {
+  return req.query.from === 'today' ? { href: '/', label: 'Today', key: 'today' } : { href: '/plan', label: 'Week', key: 'week' };
+}
 
 function pageRouter(db) {
   const router = express.Router();
@@ -36,7 +45,11 @@ function pageRouter(db) {
     const hub = getHubData(db, { date, slot });
     const editor = readEditorFromCookie(req);
     const locked = date < todayStr() && editor !== 'PK';
-    res.type('html').send(renderWizardHub(hub, { locked, editor }));
+    const picks = locked ? new Map() : picksForHub(db, { date, slot, rows: hub.rows });
+    hub.rows.forEach((row) => { row.picks = picks.get(row) || []; });
+    hub.canAutofill = !locked && autofillTargets(db, { date, slot }).length > 0;
+    hub.specialDay = getTodayData(db, date).special_day;
+    res.type('html').send(renderWizardHub(hub, { locked, editor, back: backTarget(req) }));
   });
 
   router.get('/:date/:slot/:rowSlug', (req, res) => {
@@ -72,12 +85,27 @@ function pageRouter(db) {
         group.inlineFamilyName = group.families[0].name;
       }
     }
+    // 2026-12 (DECISIONS revisit #2): every family's items are evaluated and
+    // rendered on this one searchable page, instead of a link per family into a
+    // third drill level. inlineItems above is kept for single-family classes;
+    // multi-family classes get per-family `evaluated` lists.
+    for (const group of groups) {
+      for (const fam of group.families) {
+        fam.evaluated = group.inlineItems && group.families.length === 1
+          ? group.inlineItems
+          : evaluateItemsForLeaf(db, { date, slot, items: fam.items });
+      }
+    }
     let carryover = null;
     if (row.offer_morning_carryover) {
       carryover = morningGravyCarryover(db, date);
     }
     const chosen = chosenForRole(db, { date, slot, role: row.role, filterClass: row.filter_class });
-    res.type('html').send(renderWizardRole({ date, slot, row, rowSlug: slug, groups, carryover, chosen, editor }));
+    const locked = date < todayStr() && editor !== 'PK';
+    const picks = locked || chosen.length >= row.max
+      ? []
+      : rankRow(db, { date, slot, row, exclude: new Set(db.prepare('SELECT dish_item_id FROM plans WHERE date = ? AND slot = ?').all(date, slot).map((r) => r.dish_item_id)), limit: 3 });
+    res.type('html').send(renderWizardRole({ date, slot, row, rowSlug: slug, groups, carryover, chosen, editor, picks, locked, from: req.query.from || '' }));
   });
 
   router.get('/:date/:slot/:rowSlug/:familyId', (req, res) => {
@@ -95,7 +123,8 @@ function pageRouter(db) {
     const items = allItems.filter((i) => i.family_id === familyId);
     if (items.length === 0) throw new ApiError(404, 'no items for this family/role/slot combination');
     const evaluated = evaluateItemsForLeaf(db, { date, slot, items });
-    res.type('html').send(renderWizardItems({ date, slot, row, rowSlug: slug, familyId, familyName: items[0].family_name, items: evaluated, editor }));
+    const locked = date < todayStr() && editor !== 'PK';
+    res.type('html').send(renderWizardItems({ date, slot, row, rowSlug: slug, familyId, familyName: items[0].family_name, familyNameTa: items[0].family_name_ta, items: evaluated, editor, locked }));
   });
 
   return router;
@@ -179,6 +208,50 @@ function apiRouter(db) {
     })();
 
     res.status(201).json(created);
+  });
+
+  // "Suggest a meal": fills the slot's autofill rows (meal_patterns data) with
+  // the top-ranked allowed dish each, in one transaction. Never touches a row
+  // that already has a dish, never offers a blocked or placeholder dish.
+  router.post('/fill', (req, res) => {
+    const body = req.body || {};
+    assertRequired(body, ['date', 'slot']);
+    assertInDomain(body.slot, 'slot', 'slot');
+    assertPlanEditable(req.editor, body.date);
+    const filled = db.transaction(() =>
+      fillSlot(db, { date: body.date, slot: body.slot }, (row, dishItemId) =>
+        insertChoice(db, req.editor, { date: body.date, slot: body.slot, row, dishItemId })
+      )
+    )();
+    res.status(200).json({ filled });
+  });
+
+  // "Draft the week": runs the same fill for every *completely empty* morning
+  // and noon slot from `from` for `days` days (default 7), skipping past days.
+  // Night is free-pick by design and is never drafted. A draft is ordinary
+  // plans rows — change or remove any of them like a hand-picked dish.
+  router.post('/fill-week', (req, res) => {
+    const body = req.body || {};
+    assertRequired(body, ['from']);
+    const days = Math.min(Math.max(Number(body.days) || 7, 1), 14);
+    const today = todayStr();
+    const result = db.transaction(() => {
+      const out = [];
+      for (let i = 0; i < days; i += 1) {
+        const date = addDays(body.from, i);
+        if (date < today) continue;
+        for (const slot of ['morning', 'noon']) {
+          const has = db.prepare('SELECT 1 FROM plans WHERE date = ? AND slot = ? LIMIT 1').get(date, slot);
+          if (has) continue;
+          const filled = fillSlot(db, { date, slot }, (row, dishItemId) =>
+            insertChoice(db, req.editor, { date, slot, row, dishItemId })
+          );
+          if (filled.length) out.push({ date, slot, dishes: filled.length });
+        }
+      }
+      return out;
+    })();
+    res.status(200).json({ slots: result, meals: result.length });
   });
 
   // Variety rice (or any collapses_pattern row) chosen: clear plans in rows the
