@@ -32,7 +32,29 @@ function getKnowledgeData(db) {
     undo_preview: describeUndoPreview(ev, lookups),
   }));
   const placeholders = items.filter((i) => i.is_placeholder);
-  return { ingredients, families, items, ingredientRules, repeatRules, events, placeholders };
+  // What the kids skip (remembered skips) and what they swap in — the
+  // household-level kids signal (step 3), shown so it can be corrected.
+  const kidsSkipped = db
+    .prepare(
+      `SELECT di.id, di.name_en, di.name_ta, COUNT(*) n, MAX(ks.date) last FROM kids_swaps ks
+       JOIN dish_items di ON di.id = ks.skipped_dish_item_id
+       WHERE ks.remember = 1 GROUP BY di.id ORDER BY n DESC, last DESC`
+    )
+    .all();
+  const kidsFavourites = db
+    .prepare(
+      `SELECT di.id, di.name_en, di.name_ta, COUNT(*) n FROM kids_swaps ks
+       JOIN dish_items di ON di.id = ks.swapped_dish_item_id GROUP BY di.id ORDER BY n DESC LIMIT 8`
+    )
+    .all();
+  const nextSpecial = db
+    .prepare(
+      `SELECT sdd.date, sdt.name FROM special_day_dates sdd JOIN special_day_types sdt ON sdt.id = sdd.special_day_type_id
+       WHERE sdd.date >= date('now') ORDER BY sdd.date LIMIT 1`
+    )
+    .get() || null;
+  const styleCount = db.prepare("SELECT COUNT(*) c FROM dish_families f WHERE NOT EXISTS (SELECT 1 FROM dish_families c WHERE c.parent_id = f.id)").get().c;
+  return { ingredients, families, items, ingredientRules, repeatRules, events, placeholders, kidsSkipped, kidsFavourites, nextSpecial, styleCount };
 }
 
 module.exports = { getKnowledgeData };

@@ -89,7 +89,8 @@ function buildHouseholdRoutes(db) {
     res.type('html').send(renderShopping(data, { editor: readEditorFromCookie(req), share: shareText(data, { title }) }));
   });
   router.get('/knowledge', (req, res) => {
-    res.type('html').send(renderKnowledge(getKnowledgeData(db), { editor: readEditorFromCookie(req) }));
+    const tab = ['ingredient', 'repeat', 'kids', 'events', 'needs_input'].includes(req.query.tab) ? req.query.tab : '';
+    res.type('html').send(renderKnowledge(getKnowledgeData(db), { editor: readEditorFromCookie(req), tab }));
   });
   router.get('/special-days', (req, res) => {
     res.type('html').send(renderSpecialDays(getSpecialDaysData(db), { editor: readEditorFromCookie(req) }));

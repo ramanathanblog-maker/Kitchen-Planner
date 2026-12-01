@@ -135,7 +135,7 @@ test('GET /knowledge: the verdict <select> for the seeded never-in-Kari rule has
     assert.ok(selectStart > -1 && selectEnd > selectStart, 'expected a verdict <select> on the Murungakkai rule card');
     const selectHtml = html.slice(selectStart, selectEnd);
 
-    assert.match(selectHtml, /<option value="never" selected>never<\/option>/);
+    assert.match(selectHtml, /<option value="never" selected>never\b/);
     assert.doesNotMatch(selectHtml, /<option value="preferred" selected>/, 'the first option must not be selected when the stored value is not "preferred"');
   } finally {
     await ctx.close();

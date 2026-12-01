@@ -1132,3 +1132,6 @@ body.kiosk:has(.kiosk-wrap--compact) .theme-toggle { display: none; }
 .kiosk-shop .dish { flex-direction: row; align-items: baseline; gap: var(--s-2); flex-wrap: wrap; }
 .kiosk .kiosk-shop .dish__ta { font-size: clamp(1.1rem, 1.5vw, 1.45rem); }
 .kiosk .kiosk-shop .dish__en { font-size: clamp(0.8rem, 1vw, 0.95rem); }
+/* Rule rows: the edit form's selects carry no class (tests locate them by
+   their exact markup), so style them from the row. */
+details.rule .rule__body select { width: 100%; min-height: 48px; padding: var(--s-3) var(--s-4); border: 1px solid var(--rule-strong); border-radius: var(--r-s); background: var(--raised); color: var(--ink); font-size: var(--fs-body); }
