@@ -453,6 +453,7 @@ a.list__row:hover .chevron { transform: translateX(3px); }
   gap: var(--s-2);
   overflow-x: auto;
   scroll-snap-type: x proximity;
+  scroll-padding-inline: var(--gutter);
   margin: 0 calc(var(--gutter) * -1);
   padding: var(--s-1) var(--gutter) var(--s-2);
   scrollbar-width: none;
@@ -497,8 +498,8 @@ a.list__row:hover .chevron { transform: translateX(3px); }
 /* ---------- Week ---------- */
 .day {
   display: grid;
-  grid-template-columns: 64px 1fr;
-  gap: var(--s-4);
+  grid-template-columns: 84px 1fr;
+  gap: var(--s-3);
   padding: var(--s-6) 0;
   border-bottom: 1px solid var(--rule);
 }
@@ -597,9 +598,9 @@ textarea.input { min-height: 96px; resize: vertical; line-height: 1.45; }
   position: sticky;
   top: 0;
   z-index: 5;
-  background: var(--paper);
-  padding: var(--s-2) 0 var(--s-3);
-  margin-bottom: var(--s-2);
+  background: linear-gradient(var(--paper) 78%, transparent);
+  padding: var(--s-2) 0 var(--s-4);
+  margin-bottom: 0;
 }
 .search input {
   width: 100%;
