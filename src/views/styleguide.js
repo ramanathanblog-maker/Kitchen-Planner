@@ -1,143 +1,66 @@
+// /styleguide — the design system rendered for review (tokens, type, the few
+// components). Not linked from the app; PK's reference when changing theme.css.
+const { pageShell, dishName, ICONS } = require('./layout');
+
+const SWATCHES = [
+  ['paper', 'page'], ['raised', 'sheet, picks'], ['ink', 'text'], ['ink-2', 'secondary text'],
+  ['leaf', 'accent / primary'], ['leaf-wash', 'accent wash'], ['turmeric', 'warning text'],
+  ['turmeric-wash', 'warning wash'], ['chilli', 'blocked text'], ['chilli-wash', 'blocked wash'],
+];
+
 function renderStyleguide() {
-  return `<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Styleguide — Kitchen Knowledge Planner</title>
-<link rel="stylesheet" href="/theme.css">
-<link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#3F6212">
-</head>
-<body>
-<main>
-  <h1>Styleguide</h1>
-  <p>A5 design system components, rendered for review.</p>
+  const sample = { name_ta: 'வெங்காய சாம்பார்', name_en: 'Vengaya Sambar' };
+  const body = `
+  <header class="page-head">
+    <span class="eyebrow">Design system · 2026-12</span>
+    <h1>Styleguide</h1>
+    <p class="page-head__sub">Paper, ink, and one leaf of colour.</p>
+  </header>
 
   <section class="styleguide-section">
-    <h2>Color tokens</h2>
+    <h2 style="margin-bottom:var(--s-4)">Colour</h2>
     <div class="styleguide-swatches">
-      <div class="swatch" style="background:var(--bg);color:var(--ink)">bg</div>
-      <div class="swatch" style="background:var(--ink);color:#fff">ink</div>
-      <div class="swatch" style="background:var(--accent);color:#fff">accent</div>
-      <div class="swatch" style="background:var(--accent-tint);color:var(--accent)">accent-tint</div>
-      <div class="swatch" style="background:var(--warn);color:#fff">warn</div>
-      <div class="swatch" style="background:var(--warn-tint);color:var(--warn)">warn-tint</div>
-      <div class="swatch" style="background:var(--blocked);color:#fff">blocked</div>
-      <div class="swatch" style="background:var(--blocked-tint);color:var(--blocked)">blocked-tint</div>
-      <div class="swatch" style="background:var(--info);color:#fff">info</div>
+      ${SWATCHES.map(([t, use]) => `<div class="swatch"><div class="swatch__chip" style="background:var(--${t})"></div><strong>${t}</strong><br>${use}</div>`).join('')}
     </div>
   </section>
 
   <section class="styleguide-section">
-    <h2>Dish cards</h2>
-    <div class="dish-card">
-      <span class="heaviness-dot heaviness-dot--light" title="light"></span>
-      <div>
-        <div class="dish-card__name">Rasam</div>
-        <div class="dish-card__family">Rasam family</div>
-      </div>
-      <span class="chip chip--preferred">✓ preferred</span>
-    </div>
-    <div class="dish-card">
-      <span class="heaviness-dot heaviness-dot--medium" title="medium"></span>
-      <div>
-        <div class="dish-card__name">Adai</div>
-        <div class="dish-card__family">Tiffin family</div>
-      </div>
-      <span class="chip chip--allowed">• allowed</span>
-    </div>
-    <div class="dish-card">
-      <span class="heaviness-dot heaviness-dot--heavy" title="heavy"></span>
-      <div>
-        <div class="dish-card__name">Kari</div>
-        <div class="dish-card__family">Kari family</div>
-      </div>
-      <span class="chip chip--avoid">⚠ avoid</span>
-    </div>
-    <div class="dish-card">
-      <span class="heaviness-dot heaviness-dot--heavy" title="heavy"></span>
-      <div>
-        <div class="dish-card__name">Drumstick Kari</div>
-        <div class="dish-card__family">Kari family</div>
-      </div>
-      <span class="chip chip--blocked">✕ blocked</span>
+    <h2 style="margin-bottom:var(--s-4)">Type</h2>
+    <p class="eyebrow">Eyebrow · tracking 0.16em</p>
+    <h1 style="margin:var(--s-3) 0">Tuesday</h1>
+    <p class="page-head__sub">Fraunces italic for quiet asides.</p>
+    <p>Hanken Grotesk for running text and controls.</p>
+    <div style="margin-top:var(--s-4)">${dishName(sample, { size: 'lg' })}</div>
+  </section>
+
+  <section class="styleguide-section">
+    <h2 style="margin-bottom:var(--s-4)">Status</h2>
+    <p><span class="state state--done">eaten</span> &nbsp; <span class="state">planned</span> &nbsp; <span class="state state--warn">not ideal</span> &nbsp; <span class="state state--blocked">blocked</span></p>
+    <p class="composition-banner">No gravy yet</p>
+    <span class="ribbon">Amavasai · no onion, no garlic</span>
+  </section>
+
+  <section class="styleguide-section">
+    <h2 style="margin-bottom:var(--s-4)">Picks</h2>
+    <div class="picks">
+      <button class="pick">${dishName(sample)}</button>
+      <button class="pick">${dishName({ name_ta: 'மிளகு ரசம்', name_en: 'Milagu Rasam' })}</button>
+      <a class="pick pick--more" href="#">More</a>
     </div>
   </section>
 
   <section class="styleguide-section">
-    <h2>Verdict chips</h2>
-    <p>
-      <span class="chip chip--preferred">✓ preferred</span>
-      <span class="chip chip--allowed">• allowed</span>
-      <span class="chip chip--avoid">⚠ avoid</span>
-      <span class="chip chip--blocked">✕ blocked</span>
-    </p>
-  </section>
-
-  <section class="styleguide-section">
-    <h2>Slot header</h2>
-    <div class="slot-header">
-      <div>
-        <div class="slot-header__label">Morning (Rice Meal)</div>
-        <div class="slot-header__date">Thu, Jul 16</div>
-      </div>
-      <span class="slot-header__badge">Amavasai</span>
-    </div>
-  </section>
-
-  <section class="styleguide-section">
-    <h2>Buttons</h2>
-    <p>
-      <button class="btn">Secondary</button>
-      <button class="btn btn-primary">Primary action</button>
-    </p>
-  </section>
-
-  <section class="styleguide-section">
-    <h2>Bottom sheet</h2>
-    <div class="sheet-backdrop" style="position:relative;inset:auto;background:none;">
-      <div class="sheet">
-        <h2>Remember this?</h2>
-        <p>Avoid carrot in kootu going forward?</p>
-        <button class="btn btn-primary">Yes, teach this</button>
-        <button class="btn">No thanks</button>
+    <h2 style="margin-bottom:var(--s-4)">Buttons</h2>
+    <div class="actions">
+      <button class="btn btn-primary">${ICONS.spark} Suggest a meal</button>
+      <div class="actions--row actions" style="margin:0">
+        <button class="btn">Secondary</button>
+        <button class="btn btn--quiet">Quiet</button>
+        <button class="btn btn--icon" aria-label="More">${ICONS.more}</button>
       </div>
     </div>
-  </section>
-
-  <section class="styleguide-section">
-    <h2>Skeleton rows</h2>
-    <div class="skeleton-row"></div>
-    <div class="skeleton-row"></div>
-  </section>
-
-  <section class="styleguide-section">
-    <h2>Kiosk variant</h2>
-    <div class="kiosk">
-      <h1>Today</h1>
-      <div class="dish-card">
-        <span class="heaviness-dot heaviness-dot--light"></span>
-        <div class="dish-card__name">Rasam</div>
-        <span class="chip chip--preferred">✓ preferred</span>
-      </div>
-    </div>
-  </section>
-</main>
-
-<nav class="tab-bar">
-  <a class="tab-bar__item is-active" href="#">Today</a>
-  <a class="tab-bar__item" href="#">Plan</a>
-  <a class="tab-bar__item" href="#">Shopping</a>
-  <a class="tab-bar__item" href="#">Knowledge</a>
-</nav>
-<script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js');
-  }
-</script>
-</body>
-</html>`;
+  </section>`;
+  return pageShell({ title: 'Styleguide', bodyHtml: body, requireEditor: false });
 }
 
 module.exports = { renderStyleguide };
