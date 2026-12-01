@@ -203,7 +203,9 @@ test('household routing: kiosk always reflects rp.db regardless of any X-Househo
   const ctx = await startServer();
   try {
     const psDish = ctx.psDb.prepare("SELECT id, name_en FROM dish_items WHERE external_id = 'dish_001'").get();
-    ctx.psDb.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES (date('now'), 'morning', ?, 0)").run(psDish.id);
+    // The app's "today" is IST (src/data/dates.js), not SQLite's UTC date('now'):
+    // between 18:30 and 24:00 UTC those differ and this used to fail.
+    ctx.psDb.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES (?, 'morning', ?, 0)").run(require('../src/data/dates').todayStr(), psDish.id);
 
     const res = await fetch(`${ctx.base}/display`, { headers: rp({ 'X-Household': 'ps' }) });
     assert.equal(res.status, 200);
@@ -218,7 +220,9 @@ test('household routing: KITCHEN_KIOSK_HOUSEHOLD=ps env makes the kiosk reflect 
   const ctx = await startServer({ KITCHEN_KIOSK_HOUSEHOLD: 'ps' });
   try {
     const psDish = ctx.psDb.prepare("SELECT id, name_en FROM dish_items WHERE external_id = 'dish_001'").get();
-    ctx.psDb.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES (date('now'), 'morning', ?, 0)").run(psDish.id);
+    // The app's "today" is IST (src/data/dates.js), not SQLite's UTC date('now'):
+    // between 18:30 and 24:00 UTC those differ and this used to fail.
+    ctx.psDb.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES (?, 'morning', ?, 0)").run(require('../src/data/dates').todayStr(), psDish.id);
 
     const res = await fetch(`${ctx.base}/display`);
     assert.equal(res.status, 200);

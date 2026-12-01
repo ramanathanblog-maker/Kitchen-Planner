@@ -85,27 +85,36 @@ function pageRouter(db) {
         group.inlineFamilyName = group.families[0].name;
       }
     }
+    // A full one-dish course (gravy, rasam…) is in swap mode: tapping another
+    // dish replaces the chosen one (POST /choose with replace). Evaluating each
+    // candidate *alongside* the current choice would flag every one of them
+    // "more than one lead dish" — true of an add, false of a swap — so that
+    // single composition finding is dropped here, in swap mode only.
+    const chosenNow = chosenForRole(db, { date, slot, role: row.role, filterClass: row.filter_class });
+    const swapMode = row.max === 1 && chosenNow.length === 1;
+    const chosenIds = new Set(chosenNow.map((c) => c.dish_item_id));
+    const forSwap = (list) => (swapMode ? list.filter((i) => !chosenIds.has(i.dishItemId)).map(withoutCompositionFinding) : list);
     // 2026-12 (DECISIONS revisit #2): every family's items are evaluated and
     // rendered on this one searchable page, instead of a link per family into a
     // third drill level. inlineItems above is kept for single-family classes;
     // multi-family classes get per-family `evaluated` lists.
     for (const group of groups) {
       for (const fam of group.families) {
-        fam.evaluated = group.inlineItems && group.families.length === 1
+        fam.evaluated = forSwap(group.inlineItems && group.families.length === 1
           ? group.inlineItems
-          : evaluateItemsForLeaf(db, { date, slot, items: fam.items });
+          : evaluateItemsForLeaf(db, { date, slot, items: fam.items }));
       }
     }
     let carryover = null;
     if (row.offer_morning_carryover) {
       carryover = morningGravyCarryover(db, date);
     }
-    const chosen = chosenForRole(db, { date, slot, role: row.role, filterClass: row.filter_class });
+    const chosen = chosenNow;
     const locked = date < todayStr() && editor !== 'PK';
-    const picks = locked || chosen.length >= row.max
+    const picks = locked || (chosen.length >= row.max && !swapMode)
       ? []
       : rankRow(db, { date, slot, row, exclude: new Set(db.prepare('SELECT dish_item_id FROM plans WHERE date = ? AND slot = ?').all(date, slot).map((r) => r.dish_item_id)), limit: 3 });
-    res.type('html').send(renderWizardRole({ date, slot, row, rowSlug: slug, groups, carryover, chosen, editor, picks, locked, from: req.query.from || '' }));
+    res.type('html').send(renderWizardRole({ date, slot, row, rowSlug: slug, groups, carryover, chosen, editor, picks, locked, swapMode, from: req.query.from || '' }));
   });
 
   router.get('/:date/:slot/:rowSlug/:familyId', (req, res) => {
@@ -135,6 +144,15 @@ function pageRouter(db) {
 // collapsed implements the "variety rice hides & clears other rows" behavior
 // (amendment §4), both driven entirely by the meal_patterns settings data, no
 // hard-coded role names.
+function withoutCompositionFinding(item) {
+  const findings = (item.findings || []).filter((f) => f.step !== 'meal_composition');
+  if (findings.length === (item.findings || []).length) return item;
+  const status = findings.some((f) => f.severity === 'block') ? 'blocked'
+    : findings.some((f) => f.severity === 'warn') ? 'warn'
+    : item.status === 'preferred' ? 'preferred' : 'allowed';
+  return { ...item, findings, status };
+}
+
 // Rows a chosen collapses_pattern dish (variety rice) hides, cleared inside the
 // caller's transaction. Used by /choose itself (Audit 2026-07-18 code #10: the
 // client used to sequence choose -> clear-collapsed as two calls, so a dropped
@@ -162,23 +180,62 @@ function clearCollapsedRows(db, editor, date, slot) {
 // Inserts one chosen dish into a hub row, enforcing the row's max cap, and --
 // for a collapses_pattern row -- clearing the rows it hides, all in the
 // caller's transaction. Shared by /choose and /fill.
-function insertChoice(db, editor, { date, slot, row, dishItemId }) {
-  const chosen = chosenForRole(db, { date, slot, role: row.role, filterClass: row.filter_class });
+function insertChoice(db, editor, { date, slot, row, dishItemId, drafted = false, replace = false }) {
+  // A person choosing a dish "touches" the meal: its drafted tags clear.
+  if (!drafted) db.prepare('UPDATE plans SET drafted = 0 WHERE date = ? AND slot = ? AND drafted = 1').run(date, slot);
+  let chosen = chosenForRole(db, { date, slot, role: row.role, filterClass: row.filter_class });
+  // Swap: a full one-dish course replaces its dish in the same transaction.
+  if (replace && row.max === 1 && chosen.length === 1) {
+    const current = db.prepare('SELECT * FROM plans WHERE id = ?').get(chosen[0].plan_id);
+    db.prepare('DELETE FROM plans WHERE id = ?').run(current.id);
+    logEvent(db, { who: editor, tableName: 'plans', rowId: current.id, oldValue: current, newValue: null, source: 'manual_edit' });
+    chosen = [];
+  }
   if (chosen.length >= row.max) {
     throw new ApiError(409, `row "${row.label}" is already at its max of ${row.max}`);
   }
   const nextOrdering = chosen.length === 0 ? 0 : Math.max(...chosen.map((c) => c.ordering)) + 1;
   const info = db
-    .prepare('INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES (?, ?, ?, ?)')
-    .run(date, slot, dishItemId, nextOrdering);
+    .prepare('INSERT INTO plans (date, slot, dish_item_id, ordering, drafted) VALUES (?, ?, ?, ?, ?)')
+    .run(date, slot, dishItemId, nextOrdering, drafted ? 1 : 0);
   const plan = db.prepare('SELECT * FROM plans WHERE id = ?').get(info.lastInsertRowid);
   logEvent(db, { who: editor, tableName: 'plans', rowId: plan.id, oldValue: null, newValue: plan, source: 'manual_edit' });
   const cleared = row.collapses_pattern ? clearCollapsedRows(db, editor, date, slot) : [];
   return { plan, cleared };
 }
 
+// Drafts every completely empty morning and noon from `from` for `days` days
+// (skipping past days) and tags the new plans drafted = 1. Used by "Draft the
+// week" and by the Friday auto-draft job (src/jobs/autoDraft.js).
+function draftDays(db, editor, { from, days = 7 }) {
+  const today = todayStr();
+  return db.transaction(() => {
+    const out = [];
+    for (let i = 0; i < days; i += 1) {
+      const date = addDays(from, i);
+      if (date < today) continue;
+      for (const slot of ['morning', 'noon']) {
+        if (db.prepare('SELECT 1 FROM plans WHERE date = ? AND slot = ? LIMIT 1').get(date, slot)) continue;
+        const filled = fillSlot(db, { date, slot }, (row, dishItemId) =>
+          insertChoice(db, editor, { date, slot, row, dishItemId, drafted: true })
+        );
+        if (filled.length) out.push({ date, slot, dishes: filled.length });
+      }
+    }
+    return out;
+  })();
+}
+
 function apiRouter(db) {
   const router = express.Router();
+
+  // "Looks good": accept every drafted dish in [from, to] (clears the tags).
+  router.post('/accept-drafts', (req, res) => {
+    const body = req.body || {};
+    assertRequired(body, ['from', 'to']);
+    const info = db.prepare('UPDATE plans SET drafted = 0 WHERE drafted = 1 AND date BETWEEN ? AND ?').run(body.from, body.to);
+    res.status(200).json({ accepted: info.changes });
+  });
 
   // P2c — read-only preview for the confirm sheet: which named dishes a
   // collapses_pattern choice (variety rice) would clear, so the UI can list them
@@ -203,7 +260,7 @@ function apiRouter(db) {
     assertPlanEditable(req.editor, body.date);
 
     const created = db.transaction(() => {
-      const { plan, cleared } = insertChoice(db, req.editor, { date: body.date, slot: body.slot, row, dishItemId });
+      const { plan, cleared } = insertChoice(db, req.editor, { date: body.date, slot: body.slot, row, dishItemId, replace: body.replace === true });
       return { ...plan, cleared };
     })();
 
@@ -235,22 +292,7 @@ function apiRouter(db) {
     assertRequired(body, ['from']);
     const days = Math.min(Math.max(Number(body.days) || 7, 1), 14);
     const today = todayStr();
-    const result = db.transaction(() => {
-      const out = [];
-      for (let i = 0; i < days; i += 1) {
-        const date = addDays(body.from, i);
-        if (date < today) continue;
-        for (const slot of ['morning', 'noon']) {
-          const has = db.prepare('SELECT 1 FROM plans WHERE date = ? AND slot = ? LIMIT 1').get(date, slot);
-          if (has) continue;
-          const filled = fillSlot(db, { date, slot }, (row, dishItemId) =>
-            insertChoice(db, req.editor, { date, slot, row, dishItemId })
-          );
-          if (filled.length) out.push({ date, slot, dishes: filled.length });
-        }
-      }
-      return out;
-    })();
+    const result = draftDays(db, req.editor, { from: body.from, days });
     res.status(200).json({ slots: result, meals: result.length });
   });
 
@@ -268,4 +310,4 @@ function apiRouter(db) {
   return router;
 }
 
-module.exports = { pageRouter, apiRouter, insertChoice, clearCollapsedRows };
+module.exports = { pageRouter, apiRouter, insertChoice, clearCollapsedRows, draftDays };

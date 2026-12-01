@@ -3,6 +3,7 @@ const { migrate, SYSTEM_MIGRATIONS_DIR } = require('./src/db/migrate');
 const { seed } = require('./seed/load');
 const { HOUSEHOLDS, householdDbPath, systemDbPath } = require('./src/db/households');
 const { createApp } = require('./src/app');
+const { startAutoDraft } = require('./src/jobs/autoDraft');
 
 const PORT = process.env.KITCHEN_PORT || 3010;
 
@@ -26,6 +27,8 @@ if (require.main === module) {
   app.listen(PORT, () => {
     console.log(`Kitchen Knowledge Planner listening on :${PORT}`);
   });
+  // Weekly auto-draft (settings `auto_draft`, default Fri 19:00 IST).
+  startAutoDraft(dbByHousehold);
 }
 
 module.exports = { app, dbByHousehold, systemDb };

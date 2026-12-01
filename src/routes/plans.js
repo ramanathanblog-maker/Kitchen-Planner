@@ -101,6 +101,7 @@ function simpleCrudRouter(db, table) {
     if (table === 'plans') assertPlanEditable(req.editor, current.date);
     db.transaction(() => {
       db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(req.params.id);
+      if (table === 'plans') db.prepare('UPDATE plans SET drafted = 0 WHERE date = ? AND slot = ?').run(current.date, current.slot);
       logEvent(db, { who: req.editor, tableName: table, rowId: current.id, oldValue: current, newValue: null, source: 'manual_edit' });
     })();
     res.status(204).end();

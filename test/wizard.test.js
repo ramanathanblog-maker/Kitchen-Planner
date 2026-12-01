@@ -523,7 +523,7 @@ test('Thogayal row (single-family class) renders its items inline, no family-lin
   }
 });
 
-test('Sambar row (two families) still shows its family-choice screen, not collapsed', async () => {
+test('Sambar row (two families) lists both families and all their dishes on the one course page (2026-12: no third drill level)', async () => {
   const ctx = await startServer();
   try {
     const res = await fetch(`${ctx.base}/plan/2099-07-20/morning/main_gravy`);
@@ -531,7 +531,11 @@ test('Sambar row (two families) still shows its family-choice screen, not collap
     const html = await res.text();
     assert.ok(html.includes('Regular Sambar'));
     assert.ok(html.includes('Arachuvitta Sambar Pitlai'));
-    assert.ok(/href="\/plan\/2099-07-20\/morning\/main_gravy\/\d+"/.test(html), 'expected links to the family drill level');
+    const sambarItems = ctx.db
+      .prepare("SELECT di.name_en FROM dish_items di JOIN dish_families f ON f.id = di.family_id WHERE f.external_id IN ('fam_004_001','fam_004_002')")
+      .all();
+    for (const it of sambarItems) assert.ok(html.includes(it.name_en), `${it.name_en} must be choosable without another tap`);
+    assert.ok(!/href="\/plan\/2099-07-20\/morning\/main_gravy\/\d+"/.test(html), 'no per-family drill links any more');
   } finally {
     await ctx.close();
   }
