@@ -190,3 +190,20 @@ All work stayed out of `/src/engine/*`. Full suite: 137/137 passing (127 baselin
 | 12 | Scope of this round | **Redesign + v1 polish + archive import + taxonomy editor** | ICS feed and 6d are deferred. The archive format is unknown, so the import takes a documented CSV template (`date,slot,dish`) with a dry run and a one-tap undo. |
 
 **Fixes landed with this revisit (Phase A):** dated tests made time-proof; `date` validated everywhere (`dateFieldsMiddleware`, migration 010 deletes malformed special-day rows); the variety-rice choice now clears hidden rows in the same transaction as the choice (audit #10); teach upserts plus unique indexes (audit #9); undo moves `version` forward and re-validates `scope` (audit #7).
+
+### 2026-12 design review with PK — mock rounds v1/v2 (static mocks, not built)
+
+References PK supplied: a Paprika-style planner/shopping app, a family-nutrition app (Dribbble shot), and the NutriNest case study ("How I Designed a Family Nutritional Meal Plan Mobile App", Medium/Bootcamp, read from PK's PDF since medium.com is blocked by this environment), plus PK's own competitor table (Cookzy, EasyEatNutri, Eat This Much, Stashcook, SuperCook, Whisk).
+
+PK's answers:
+- **Who cooks:** family members (RP/PS) in both households, with no cook. Today stays a family screen, not a cook's work order.
+- **Kids:** at noon they sometimes refuse the tiffin and want something else. The design adds an on-the-spot "Kids want something else" swap on Today. The light household-level "kids skipped" signal is a design proposal and its exact behaviour is still to confirm. There is no per-person model (still v2).
+- **Adopted into this build:** a weekly scheduled auto-draft of next week's empty mornings and noons, waiting for review; swipe right = eaten and swipe left = remove, with buttons kept as fallback; manual shopping items with who and when, plus share to WhatsApp via the phone's share sheet; ranking that favours vegetables already on this week's list (Whisk-style reuse); and a "What's in the kitchen?" tile picker (SuperCook-style). The picker is a filter used in the moment, not a stock ledger, so inventory stays deferred.
+- **Not adopted:** nutrition and calorie tracking (no data, and figures must not be invented), recipe cookbook and import, leaderboards and badges, phone/KYC verification, online shopping partners, per-person profiles.
+- **Visual direction:** "v2 daily, v1 admin". Warm cards, slot tints (morning turmeric, noon leaf, night dusk) and black-pill selection on Today, Week, Meal and Shopping. Quieter editorial lists on Kitchen, rules and the course list.
+- **Imagery:** illustrations for vegetables; stock photos for dishes (tiffins etc.) and other ingredients; and any image can be replaced with the household's own photo. Sourcing and licensing are open (see below).
+- **Home Assistant:** the app must show on PK's HA dashboard. This matches the taxonomy design doc ("Home Assistant as a display surface only"). HA stays read-only and never writes back.
+
+Open:
+- Image sourcing. This environment can't reach stock-photo sites, and per-dish photos of 199 home dishes mostly don't exist. The proposal is one photo per family or class as the default, with dish-level overrides.
+- The HA card form and where HA runs.
