@@ -50,10 +50,17 @@ test('meal_patterns settings row seeds via migration with the amendment §3 shap
     assert.ok(noonChutneyRow, 'noon has a Chutney row');
     assert.equal(noonChutneyRow.filter_class, 'chutney', 'noon condiment row must filter on chutney (taxonomy v1.6), not thogayal — thogayal is morning/night only');
 
-    // Migration 008 (Audit 2026-07-18, UX #1): night is no longer an empty
-    // dead end — a minimal interim free-pick pattern, explicitly provisional.
+    // Migration 008 gave night a free-pick pattern; migration 011 makes that
+    // the settled design (PK 2026-12: "varies a lot") and drops the
+    // "interim/provisional" wording.
     assert.ok(patterns.night.rows.length > 0);
-    assert.match(patterns.night.note, /interim|provisional/i);
+    assert.doesNotMatch(patterns.night.note, /interim|provisional/i);
+    assert.ok(patterns.night.rows.every((r) => !r.autofill), 'night is never auto-filled');
+
+    // Migration 011: the everyday core "Suggest a meal" fills (PK-confirmed).
+    assert.deepEqual(patterns.morning.rows.filter((r) => r.autofill).map((r) => r.role),
+      ['main_gravy', 'secondary_gravy', 'semi_solid_side', 'dry_side']);
+    assert.deepEqual(patterns.noon.rows.filter((r) => r.autofill).map((r) => r.label), ['Tiffin', 'Chutney']);
 
     db.close();
   } finally {

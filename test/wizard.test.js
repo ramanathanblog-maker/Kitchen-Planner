@@ -541,12 +541,12 @@ test('Sambar row (two families) still shows its family-choice screen, not collap
 // empty `rows: []` pattern (amendment §10.1's own open item) with no fallback
 // UI, a hard dead end for night planning. It now carries a minimal interim
 // free-pick pattern — provisional, but usable — with a `note` explaining that.
-test('night hub has a minimal interim free-pick pattern, not an empty dead end, and surfaces its provisional note', () => {
+test('night hub has a free-pick pattern (settled by PK 2026-12), not an empty dead end, and surfaces its note', () => {
   const { db, dbPath } = tmpDb();
   try {
     const hub = wizard.getHubData(db, { date: '2099-07-20', slot: 'night' });
     assert.ok(hub.rows.length > 0, 'night must no longer be a hard dead end');
-    assert.ok(hub.note && /interim|provisional/i.test(hub.note), 'the interim status must be documented in the note surfaced to the hub');
+    assert.ok(hub.note && /varies/i.test(hub.note), 'the night note explains night is free-pick by design');
     for (const row of hub.rows) {
       assert.ok(Number.isInteger(row.max) && row.max >= 1, `row ${row.role} must have a valid max`);
     }
@@ -556,13 +556,13 @@ test('night hub has a minimal interim free-pick pattern, not an empty dead end, 
   }
 });
 
-test('night hub HTML renders the interim-pattern note as a visible banner', async () => {
+test('night hub HTML renders the night note visibly', async () => {
   const ctx = await startServer();
   try {
     const res = await fetch(`${ctx.base}/plan/2099-07-20/night`);
     assert.equal(res.status, 200);
     const html = await res.text();
-    assert.match(html, /interim|provisional/i);
+    assert.match(html, /Night varies/);
   } finally {
     await ctx.close();
   }

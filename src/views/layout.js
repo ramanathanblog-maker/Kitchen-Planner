@@ -9,7 +9,7 @@
 // 2026-12 redesign: see public/theme.css header and DECISIONS.md "2026-12
 // revisit". Shell = optional top bar (back link + who-am-I) + body + bottom tab
 // bar with icons.
-const ASSET_VERSION = '2026-12-a';
+const ASSET_VERSION = '2026-12-b';
 
 function pageShell({
   title,
@@ -196,6 +196,61 @@ function dishName(row, { size = '', ta = 'name_ta', en = 'name_en' } = {}) {
   return `<span class="${cls}">${taName ? `<span class="dish__ta" lang="ta">${escapeHtml(taName)}</span>` : ''}<span class="dish__en">${escapeHtml(enName || '')}</span></span>`;
 }
 
+
+// Image slot for a dish or ingredient (PK design review 2026-12: photos and
+// watercolour illustrations, replaceable with the household's own). `src` is
+// whatever the caller resolved (own photo -> bundled image -> family/class
+// default); with none, a monogram stands in: the first Tamil grapheme on a
+// muted colour picked deterministically from the name, so the same dish always
+// gets the same tile.
+const TA_SEGMENTER = typeof Intl !== 'undefined' && Intl.Segmenter ? new Intl.Segmenter('ta', { granularity: 'grapheme' }) : null;
+function firstGrapheme(text) {
+  if (!text) return '';
+  if (TA_SEGMENTER) {
+    for (const { segment } of TA_SEGMENTER.segment(text.trim())) return segment;
+  }
+  return Array.from(text.trim())[0] || '';
+}
+function monoClass(key) {
+  let h = 0;
+  for (const ch of String(key || '')) h = (h * 31 + ch.codePointAt(0)) >>> 0;
+  return `mono-${(h % 8) + 1}`;
+}
+// Grapheme count, not string length: Tamil vowel signs and pulli are separate
+// code points but one visual letter.
+function graphemeCount(text) {
+  if (!text) return 0;
+  if (TA_SEGMENTER) return Array.from(TA_SEGMENTER.segment(text)).length;
+  return Array.from(text).length;
+}
+// Size is decided by the longest piece that cannot wrap (split at spaces and
+// at the compound joins tamilBreakHints() marks): six or more graphemes don't
+// fit a three-column tile at 13px, so those names drop to 11px. Verified
+// against all 78 seeded ingredient names at 390px width.
+function tileNameClass(text) {
+  const pieces = tamilBreakHints(text).split(/\s+|<wbr>/);
+  const longest = Math.max(0, ...pieces.map((p) => graphemeCount(p)));
+  return longest >= 6 ? 'tile__ta tile__ta--long' : 'tile__ta';
+}
+
+// Tamil ingredient names are often compounds (உருளை+கிழங்கு, கொத்தவரங்+காய்,
+// கொண்டை+கடலை). A narrow tile may break the line only at those joins
+// (<wbr>), never mid-letter. Returns escaped HTML.
+const TA_COMPOUND_TAILS = ['கிழங்கு', 'காய்', 'கீரை', 'கடலை', 'பழம்', 'பருப்பு', 'பூ', 'தண்டு'];
+function tamilBreakHints(text) {
+  let html = escapeHtml(text || '');
+  for (const tail of TA_COMPOUND_TAILS) {
+    html = html.replace(new RegExp(`([\\u0B80-\\u0BFF])(${tail})`, 'g'), '$1<wbr>$2');
+  }
+  return html;
+}
+function thumbHtml(row, { src = null, size = '', round = false, ta = 'name_ta', en = 'name_en' } = {}) {
+  const cls = ['thumb', size ? `thumb--${size}` : '', round ? 'thumb--round' : ''].filter(Boolean).join(' ');
+  if (src) return `<span class="${cls}"><img src="${escapeHtml(src)}" alt="" loading="lazy" decoding="async"></span>`;
+  const label = (row && (row[ta] || row[en])) || '';
+  return `<span class="${cls} thumb--mono ${monoClass(row && (row[en] || row[ta]))}" aria-hidden="true">${escapeHtml(firstGrapheme(label))}</span>`;
+}
+
 const SLOT_META = {
   morning: { title: 'Morning', kind: 'rice meal' },
   noon: { title: 'Noon', kind: 'tiffin' },
@@ -231,4 +286,4 @@ function jsonForScript(value) {
   return JSON.stringify(value).replace(/</g, '\\u003c');
 }
 
-module.exports = { pageShell, verdictChip, escapeHtml, jsonForAttr, jsonForScript, dishName, ICONS, SLOT_META, ASSET_VERSION };
+module.exports = { pageShell, verdictChip, escapeHtml, jsonForAttr, jsonForScript, dishName, thumbHtml, firstGrapheme, graphemeCount, tileNameClass, tamilBreakHints, ICONS, SLOT_META, ASSET_VERSION };

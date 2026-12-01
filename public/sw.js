@@ -1,6 +1,6 @@
 // App-shell caching only — no data caching. Bump CACHE_NAME whenever a shell
 // asset changes so installed PWAs pick up the new version.
-const CACHE_NAME = 'kp-app-shell-2026-12-a';
+const CACHE_NAME = 'kp-app-shell-2026-12-b';
 const APP_SHELL = [
   '/theme.css',
   '/alpine.min.js',
