@@ -141,7 +141,7 @@ test('evaluateItemsForLeaf includes blocked items with a visible reason, not omi
        VALUES (?, ?, 'never', 'other', 'test-only block', 'test')`
     ).run(primaryIngredient.ingredient_id, target.family_id);
 
-    const results = wizard.evaluateItemsForLeaf(db, { date: '2026-07-20', slot: 'morning', items });
+    const results = wizard.evaluateItemsForLeaf(db, { date: '2099-07-20', slot: 'morning', items });
     const blocked = results.find((r) => r.dishItemId === target.id);
     assert.equal(blocked.status, 'blocked');
     assert.ok(blocked.reason, 'blocked item must carry a visible reason');
@@ -173,10 +173,10 @@ test('deadEndItem: a family with exactly one item is detected for auto-select', 
 test('morningGravyCarryover: empty when nothing planned, populated after planning a morning gravy', () => {
   const { db, dbPath } = tmpDb();
   try {
-    assert.deepEqual(wizard.morningGravyCarryover(db, '2026-07-20'), []);
+    assert.deepEqual(wizard.morningGravyCarryover(db, '2099-07-20'), []);
     const gravy = db.prepare("SELECT id FROM dish_items WHERE meal_role = 'main_gravy' LIMIT 1").get();
-    db.prepare(`INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES (?, 'morning', ?, 0)`).run('2026-07-20', gravy.id);
-    const carry = wizard.morningGravyCarryover(db, '2026-07-20');
+    db.prepare(`INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES (?, 'morning', ?, 0)`).run('2099-07-20', gravy.id);
+    const carry = wizard.morningGravyCarryover(db, '2099-07-20');
     assert.equal(carry.length, 1);
     assert.equal(carry[0].id, gravy.id);
   } finally {
@@ -188,7 +188,7 @@ test('morningGravyCarryover: empty when nothing planned, populated after plannin
 test('getHubData: morning hub rows match meal_patterns order exactly, chosen empty initially', () => {
   const { db, dbPath } = tmpDb();
   try {
-    const hub = wizard.getHubData(db, { date: '2026-07-20', slot: 'morning' });
+    const hub = wizard.getHubData(db, { date: '2099-07-20', slot: 'morning' });
     assert.deepEqual(
       hub.rows.map((r) => r.role),
       ['main_gravy', 'secondary_gravy', 'semi_solid_side', 'dry_side', 'salad', 'condiment', 'condiment', 'crisp_side', 'standalone']
@@ -209,7 +209,7 @@ function jsonHeaders() {
 test('GET /plan/:date/:slot renders exactly the configured hub rows, in order', async () => {
   const ctx = await startServer();
   try {
-    const res = await fetch(`${ctx.base}/plan/2026-07-20/morning`);
+    const res = await fetch(`${ctx.base}/plan/2099-07-20/morning`);
     assert.equal(res.status, 200);
     const html = await res.text();
     // configured labels appear in order
@@ -232,7 +232,7 @@ test('Skip is offered on every configured row\'s drill page', async () => {
     const { rowSlug } = require('../src/data/wizard');
     const pattern = getSlotPattern(ctx.db, 'morning');
     for (const row of pattern.rows) {
-      const res = await fetch(`${ctx.base}/plan/2026-07-20/morning/${rowSlug(row)}`);
+      const res = await fetch(`${ctx.base}/plan/2099-07-20/morning/${rowSlug(row)}`);
       assert.equal(res.status, 200, `row ${row.role} drill should render`);
       const html = await res.text();
       assert.ok(/Skip/.test(html), `row ${row.role} drill must offer Skip`);
@@ -246,7 +246,7 @@ test('Drill gravy -> sambar family: item list contains exactly and only that fam
   const ctx = await startServer();
   try {
     const sambarFamily = ctx.db.prepare("SELECT id FROM dish_families WHERE external_id = 'fam_004_001'").get();
-    const res = await fetch(`${ctx.base}/plan/2026-07-20/morning/main_gravy/${sambarFamily.id}`);
+    const res = await fetch(`${ctx.base}/plan/2099-07-20/morning/main_gravy/${sambarFamily.id}`);
     assert.equal(res.status, 200);
     const html = await res.text();
     const itemRows = ctx.db.prepare('SELECT name_en FROM dish_items WHERE family_id = ?').all(sambarFamily.id);
@@ -256,7 +256,7 @@ test('Drill gravy -> sambar family: item list contains exactly and only that fam
   }
 });
 
-// Regression (Audit 2026-07-18, code #4): the drill leaf route used to
+// Regression (Audit 2099-07-18, code #4): the drill leaf route used to
 // `.slice(0, 10)` its item list, silently making any item past the 10th
 // unreachable through the wizard — the sole planning entry point. Two seeded
 // families exceed 10 items; both must render in full.
@@ -266,7 +266,7 @@ test('Drill noon Tiffin -> north_indian_tiffin family: all 14 items are reachabl
     const family = ctx.db.prepare("SELECT id FROM dish_families WHERE external_id = 'subfam_014_013'").get();
     const itemRows = ctx.db.prepare('SELECT name_en FROM dish_items WHERE family_id = ?').all(family.id);
     assert.equal(itemRows.length, 14, 'test assumption: north_indian_tiffin has 14 items in the seeded taxonomy');
-    const res = await fetch(`${ctx.base}/plan/2026-07-20/noon/tiffin_main/${family.id}`);
+    const res = await fetch(`${ctx.base}/plan/2099-07-20/noon/tiffin_main/${family.id}`);
     assert.equal(res.status, 200);
     const html = await res.text();
     for (const it of itemRows) assert.ok(html.includes(it.name_en), `expected ${it.name_en} in the rendered drill page`);
@@ -281,7 +281,7 @@ test('Drill noon Side/Gravy -> sides_gravy_family: all 11 items are reachable, n
     const family = ctx.db.prepare("SELECT id FROM dish_families WHERE external_id = 'fam_015_001'").get();
     const itemRows = ctx.db.prepare('SELECT name_en FROM dish_items WHERE family_id = ?').all(family.id);
     assert.equal(itemRows.length, 11, 'test assumption: sides_gravy_family has 11 items in the seeded taxonomy');
-    const res = await fetch(`${ctx.base}/plan/2026-07-20/noon/tiffin_side/${family.id}`);
+    const res = await fetch(`${ctx.base}/plan/2099-07-20/noon/tiffin_side/${family.id}`);
     assert.equal(res.status, 200);
     const html = await res.text();
     for (const it of itemRows) assert.ok(html.includes(it.name_en), `expected ${it.name_en} in the rendered drill page`);
@@ -299,7 +299,7 @@ test('Stepper caps at max: dry_side (Kari) allows 2 choices then rejects a 3rd',
       fetch(`${ctx.base}/api/wizard/choose`, {
         method: 'POST',
         headers: jsonHeaders(),
-        body: JSON.stringify({ date: '2026-07-20', slot: 'morning', rowSlug: 'dry_side', dishItemId }),
+        body: JSON.stringify({ date: '2099-07-20', slot: 'morning', rowSlug: 'dry_side', dishItemId }),
       });
     const r1 = await post(kariItems[0].id);
     const r2 = await post(kariItems[1].id);
@@ -308,7 +308,7 @@ test('Stepper caps at max: dry_side (Kari) allows 2 choices then rejects a 3rd',
     assert.equal(r2.status, 201);
     assert.equal(r3.status, 409, 'third kari over the max:2 cap should be rejected');
 
-    const plans = ctx.db.prepare("SELECT ordering FROM plans WHERE date = '2026-07-20' AND slot = 'morning'").all();
+    const plans = ctx.db.prepare("SELECT ordering FROM plans WHERE date = '2099-07-20' AND slot = 'morning'").all();
     assert.equal(plans.length, 2);
     assert.deepEqual(plans.map((p) => p.ordering).sort(), [0, 1], 'two karis save as two plans rows with distinct ordering');
   } finally {
@@ -324,7 +324,7 @@ test('Gravy (max 1) rejects a 2nd choice', async () => {
       fetch(`${ctx.base}/api/wizard/choose`, {
         method: 'POST',
         headers: jsonHeaders(),
-        body: JSON.stringify({ date: '2026-07-20', slot: 'morning', rowSlug: 'main_gravy', dishItemId }),
+        body: JSON.stringify({ date: '2099-07-20', slot: 'morning', rowSlug: 'main_gravy', dishItemId }),
       });
     const r1 = await post(gravyItems[0].id);
     const r2 = await post(gravyItems[1].id);
@@ -342,7 +342,7 @@ test('Variety rice chosen hides gravy/kari/salad/thogayal rows and clears their 
     await fetch(`${ctx.base}/api/wizard/choose`, {
       method: 'POST',
       headers: jsonHeaders(),
-      body: JSON.stringify({ date: '2026-07-20', slot: 'morning', rowSlug: 'dry_side', dishItemId: kari.id }),
+      body: JSON.stringify({ date: '2099-07-20', slot: 'morning', rowSlug: 'dry_side', dishItemId: kari.id }),
     });
 
     const varietyRice = ctx.db
@@ -352,19 +352,23 @@ test('Variety rice chosen hides gravy/kari/salad/thogayal rows and clears their 
     const chooseRes = await fetch(`${ctx.base}/api/wizard/choose`, {
       method: 'POST',
       headers: jsonHeaders(),
-      body: JSON.stringify({ date: '2026-07-20', slot: 'morning', rowSlug: 'standalone', dishItemId: varietyRice.id }),
+      body: JSON.stringify({ date: '2099-07-20', slot: 'morning', rowSlug: 'standalone', dishItemId: varietyRice.id }),
     });
     assert.equal(chooseRes.status, 201);
+    // Atomic since 2026-12 (audit code #10): choose itself clears the hidden
+    // rows in the same transaction, so there is no second call to drop.
+    const chosenBody = await chooseRes.json();
+    assert.ok(chosenBody.cleared.length >= 1, 'the previously-chosen kari plan row should have been cleared by /choose itself');
+    // The legacy endpoint stays as an idempotent no-op retry.
     const clearRes = await fetch(`${ctx.base}/api/wizard/clear-collapsed`, {
       method: 'POST',
       headers: jsonHeaders(),
-      body: JSON.stringify({ date: '2026-07-20', slot: 'morning' }),
+      body: JSON.stringify({ date: '2099-07-20', slot: 'morning' }),
     });
     assert.equal(clearRes.status, 200);
-    const cleared = (await clearRes.json()).cleared;
-    assert.ok(cleared.length >= 1, 'the previously-chosen kari plan row should have been cleared');
+    assert.deepEqual((await clearRes.json()).cleared, []);
 
-    const hubRes = await fetch(`${ctx.base}/plan/2026-07-20/morning`);
+    const hubRes = await fetch(`${ctx.base}/plan/2099-07-20/morning`);
     const html = await hubRes.text();
     assert.ok(!/>Kari</.test(html), 'Kari row hidden once variety rice chosen');
     assert.ok(!/>Salad</.test(html));
@@ -382,7 +386,7 @@ test('Variety rice chosen hides gravy/kari/salad/thogayal rows and clears their 
 test('GET /api/wizard/collapse-preview lists the named dishes that clear-collapsed would remove', async () => {
   const ctx = await startServer();
   try {
-    const emptyRes = await fetch(`${ctx.base}/api/wizard/collapse-preview?date=2026-07-20&slot=morning`, { headers: jsonHeaders() });
+    const emptyRes = await fetch(`${ctx.base}/api/wizard/collapse-preview?date=2099-07-20&slot=morning`, { headers: jsonHeaders() });
     assert.equal(emptyRes.status, 200);
     assert.deepEqual((await emptyRes.json()).dishes, []);
 
@@ -390,10 +394,10 @@ test('GET /api/wizard/collapse-preview lists the named dishes that clear-collaps
     await fetch(`${ctx.base}/api/wizard/choose`, {
       method: 'POST',
       headers: jsonHeaders(),
-      body: JSON.stringify({ date: '2026-07-20', slot: 'morning', rowSlug: 'dry_side', dishItemId: kari.id }),
+      body: JSON.stringify({ date: '2099-07-20', slot: 'morning', rowSlug: 'dry_side', dishItemId: kari.id }),
     });
 
-    const previewRes = await fetch(`${ctx.base}/api/wizard/collapse-preview?date=2026-07-20&slot=morning`, { headers: jsonHeaders() });
+    const previewRes = await fetch(`${ctx.base}/api/wizard/collapse-preview?date=2099-07-20&slot=morning`, { headers: jsonHeaders() });
     const preview = await previewRes.json();
     assert.ok(preview.dishes.some((d) => d.name === kari.name_en));
 
@@ -402,9 +406,9 @@ test('GET /api/wizard/collapse-preview lists the named dishes that clear-collaps
     await fetch(`${ctx.base}/api/wizard/clear-collapsed`, {
       method: 'POST',
       headers: jsonHeaders(),
-      body: JSON.stringify({ date: '2026-07-20', slot: 'morning' }),
+      body: JSON.stringify({ date: '2099-07-20', slot: 'morning' }),
     });
-    const afterRes = await fetch(`${ctx.base}/api/wizard/collapse-preview?date=2026-07-20&slot=morning`, { headers: jsonHeaders() });
+    const afterRes = await fetch(`${ctx.base}/api/wizard/collapse-preview?date=2099-07-20&slot=morning`, { headers: jsonHeaders() });
     assert.deepEqual((await afterRes.json()).dishes, []);
   } finally {
     await ctx.close();
@@ -414,14 +418,14 @@ test('GET /api/wizard/collapse-preview lists the named dishes that clear-collaps
 test('Noon Side/Gravy row lists morning carry-over first when a morning gravy is planned, absent otherwise', async () => {
   const ctx = await startServer();
   try {
-    const resNoCarry = await fetch(`${ctx.base}/plan/2026-07-20/noon/tiffin_side`);
+    const resNoCarry = await fetch(`${ctx.base}/plan/2099-07-20/noon/tiffin_side`);
     const htmlNoCarry = await resNoCarry.text();
     assert.ok(!htmlNoCarry.includes('From this morning'));
 
     const gravy = ctx.db.prepare("SELECT id, name_en FROM dish_items WHERE meal_role = 'main_gravy' LIMIT 1").get();
-    ctx.db.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES ('2026-07-20', 'morning', ?, 0)").run(gravy.id);
+    ctx.db.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES ('2099-07-20', 'morning', ?, 0)").run(gravy.id);
 
-    const resCarry = await fetch(`${ctx.base}/plan/2026-07-20/noon/tiffin_side`);
+    const resCarry = await fetch(`${ctx.base}/plan/2099-07-20/noon/tiffin_side`);
     const htmlCarry = await resCarry.text();
     assert.ok(htmlCarry.includes('From this morning'));
     assert.ok(htmlCarry.includes(gravy.name_en));
@@ -447,7 +451,7 @@ test('Blocked item renders disabled with its reason string in the drill leaf lis
       )
       .run(primaryIngredient.ingredient_id, kariFam.id);
 
-    const res = await fetch(`${ctx.base}/plan/2026-07-20/morning/dry_side/${kariFam.id}`);
+    const res = await fetch(`${ctx.base}/plan/2099-07-20/morning/dry_side/${kariFam.id}`);
     assert.equal(res.status, 200);
     const html = await res.text();
     const dish = ctx.db.prepare('SELECT name_en FROM dish_items WHERE id = ?').get(anyKari.id);
@@ -462,7 +466,7 @@ test('Blocked item renders disabled with its reason string in the drill leaf lis
 test('regression: /api/suggest findings never contain a zero-leads entry, and compositionWarning stays a sibling field', async () => {
   const ctx = await startServer();
   try {
-    const res = await fetch(`${ctx.base}/api/suggest?date=2026-07-20&slot=morning`, { headers: jsonHeaders() });
+    const res = await fetch(`${ctx.base}/api/suggest?date=2099-07-20&slot=morning`, { headers: jsonHeaders() });
     const data = await res.json();
     assert.ok('compositionWarning' in data);
     for (const s of data.suggestions) {
@@ -481,7 +485,7 @@ test('regression: /api/suggest findings never contain a zero-leads entry, and co
 test('Rasam row (single-family class) renders its items inline, no family-link screen', async () => {
   const ctx = await startServer();
   try {
-    const res = await fetch(`${ctx.base}/plan/2026-07-20/morning/secondary_gravy`);
+    const res = await fetch(`${ctx.base}/plan/2099-07-20/morning/secondary_gravy`);
     assert.equal(res.status, 200);
     const html = await res.text();
     const rasamItems = ctx.db
@@ -493,7 +497,7 @@ test('Rasam row (single-family class) renders its items inline, no family-link s
     assert.ok(rasamItems.length > 1);
     for (const item of rasamItems) assert.ok(html.includes(item.name_en), `expected ${item.name_en} inline`);
     // No link to a separate family drill page for the (single) Rasam family.
-    assert.ok(!/href="\/plan\/2026-07-20\/morning\/secondary_gravy\/\d+"/.test(html));
+    assert.ok(!/href="\/plan\/2099-07-20\/morning\/secondary_gravy\/\d+"/.test(html));
   } finally {
     await ctx.close();
   }
@@ -502,7 +506,7 @@ test('Rasam row (single-family class) renders its items inline, no family-link s
 test('Thogayal row (single-family class) renders its items inline, no family-link screen', async () => {
   const ctx = await startServer();
   try {
-    const res = await fetch(`${ctx.base}/plan/2026-07-20/morning/condiment__thogayal`);
+    const res = await fetch(`${ctx.base}/plan/2099-07-20/morning/condiment__thogayal`);
     assert.equal(res.status, 200);
     const html = await res.text();
     const items = ctx.db
@@ -513,7 +517,7 @@ test('Thogayal row (single-family class) renders its items inline, no family-lin
       .all();
     assert.ok(items.length >= 1);
     for (const item of items) assert.ok(html.includes(item.name_en));
-    assert.ok(!/href="\/plan\/2026-07-20\/morning\/condiment__thogayal\/\d+"/.test(html));
+    assert.ok(!/href="\/plan\/2099-07-20\/morning\/condiment__thogayal\/\d+"/.test(html));
   } finally {
     await ctx.close();
   }
@@ -522,25 +526,25 @@ test('Thogayal row (single-family class) renders its items inline, no family-lin
 test('Sambar row (two families) still shows its family-choice screen, not collapsed', async () => {
   const ctx = await startServer();
   try {
-    const res = await fetch(`${ctx.base}/plan/2026-07-20/morning/main_gravy`);
+    const res = await fetch(`${ctx.base}/plan/2099-07-20/morning/main_gravy`);
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.ok(html.includes('Regular Sambar'));
     assert.ok(html.includes('Arachuvitta Sambar Pitlai'));
-    assert.ok(/href="\/plan\/2026-07-20\/morning\/main_gravy\/\d+"/.test(html), 'expected links to the family drill level');
+    assert.ok(/href="\/plan\/2099-07-20\/morning\/main_gravy\/\d+"/.test(html), 'expected links to the family drill level');
   } finally {
     await ctx.close();
   }
 });
 
-// Regression (Audit 2026-07-18, UX #1 / migration 008): night used to have an
+// Regression (Audit 2099-07-18, UX #1 / migration 008): night used to have an
 // empty `rows: []` pattern (amendment §10.1's own open item) with no fallback
 // UI, a hard dead end for night planning. It now carries a minimal interim
 // free-pick pattern — provisional, but usable — with a `note` explaining that.
 test('night hub has a minimal interim free-pick pattern, not an empty dead end, and surfaces its provisional note', () => {
   const { db, dbPath } = tmpDb();
   try {
-    const hub = wizard.getHubData(db, { date: '2026-07-20', slot: 'night' });
+    const hub = wizard.getHubData(db, { date: '2099-07-20', slot: 'night' });
     assert.ok(hub.rows.length > 0, 'night must no longer be a hard dead end');
     assert.ok(hub.note && /interim|provisional/i.test(hub.note), 'the interim status must be documented in the note surfaced to the hub');
     for (const row of hub.rows) {
@@ -555,7 +559,7 @@ test('night hub has a minimal interim free-pick pattern, not an empty dead end, 
 test('night hub HTML renders the interim-pattern note as a visible banner', async () => {
   const ctx = await startServer();
   try {
-    const res = await fetch(`${ctx.base}/plan/2026-07-20/night`);
+    const res = await fetch(`${ctx.base}/plan/2099-07-20/night`);
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.match(html, /interim|provisional/i);
@@ -567,7 +571,7 @@ test('night hub HTML renders the interim-pattern note as a visible banner', asyn
 test('night hub actually offers candidate dishes for its interim roles (main_gravy has night-eligible items in the seeded taxonomy)', async () => {
   const ctx = await startServer();
   try {
-    const res = await fetch(`${ctx.base}/plan/2026-07-20/night/main_gravy`);
+    const res = await fetch(`${ctx.base}/plan/2099-07-20/night/main_gravy`);
     assert.equal(res.status, 200);
     const html = await res.text();
     assert.match(html, /Choose/, 'expected at least one choosable candidate for the night main_gravy row');

@@ -47,4 +47,38 @@ function assertRequired(body, fields) {
   }
 }
 
-module.exports = { DOMAINS, assertInDomain, assertRequired };
+// Audit 2026-07-18 code #11 (and the blank `special_day_dates.date = ''` row
+// found on Predator, handover 2026-12-01): every date the app stores or queries
+// is a plain ISO calendar date. String comparison (the past-day lock, range
+// queries) is only meaningful for that exact shape, so anything else is a 400.
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+function isValidDate(value) {
+  if (typeof value !== 'string' || !ISO_DATE.test(value)) return false;
+  const d = new Date(`${value}T00:00:00Z`);
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === value;
+}
+
+function assertValidDate(value, field = 'date') {
+  if (!isValidDate(value)) {
+    throw new ApiError(400, `${field} must be a real calendar date in YYYY-MM-DD form (got ${JSON.stringify(value)})`);
+  }
+}
+
+// Mounted once on the /api router: validates `date`/`from`/`to` wherever they
+// appear in a JSON body or query string, so no individual route can forget.
+// Path-segment dates (/api/plans/:date/serve, the wizard page URLs) call
+// assertValidDate themselves.
+function dateFieldsMiddleware(req, res, next) {
+  try {
+    for (const source of [req.query || {}, req.body || {}]) {
+      for (const field of ['date', 'from', 'to']) {
+        if (source[field] !== undefined) assertValidDate(source[field], field);
+      }
+    }
+    next();
+  } catch (e) {
+    next(e);
+  }
+}
+
+module.exports = { DOMAINS, assertInDomain, assertRequired, assertValidDate, isValidDate, dateFieldsMiddleware };

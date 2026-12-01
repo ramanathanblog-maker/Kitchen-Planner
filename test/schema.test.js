@@ -21,17 +21,13 @@ test('migration applies cleanly and re-run is a no-op', () => {
   const { db, p } = tmpDb();
   try {
     const first = migrate(db);
-    assert.deepEqual(first, [
-      '001_init.sql',
-      '002_special_day_flags.sql',
-      '003_taxonomy_v14.sql',
-      '004_api_support.sql',
-      '005_undo_source.sql',
-      '006_meal_patterns.sql',
-      '007_actual_meals_unique.sql',
-      '008_night_pattern.sql',
-      '009_noon_chutney_fix.sql',
-    ]);
+    // Every migration file, in filename order -- read from disk so adding a
+    // migration doesn't mean editing this list; the ordering/zero-padding
+    // convention is what's being asserted.
+    const expected = fs.readdirSync(path.join(__dirname, '..', 'migrations')).filter((f) => f.endsWith('.sql')).sort();
+    assert.equal(expected[0], '001_init.sql');
+    assert.ok(expected.every((f) => /^\d{3}_[a-z0-9_]+\.sql$/.test(f)), 'migrations must be zero-padded NNN_name.sql');
+    assert.deepEqual(first, expected);
     const second = migrate(db);
     assert.deepEqual(second, []);
     const tables = db

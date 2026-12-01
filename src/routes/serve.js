@@ -9,7 +9,7 @@
 // leaves a slot half-logged (Audit 2026-07-18, code #8: the client used to loop
 // one POST per dish with no transaction wrapping the loop).
 const express = require('express');
-const { assertInDomain } = require('./validate');
+const { assertInDomain, assertValidDate } = require('./validate');
 const { logEvent } = require('./resource');
 
 function logPlannedRows(db, editor, planned) {
@@ -37,6 +37,7 @@ function serveRouter(db) {
 
   router.post('/:date/serve', (req, res) => {
     const { date } = req.params;
+    assertValidDate(date);
     const created = db.transaction(() =>
       logPlannedRows(db, req.editor, db.prepare('SELECT * FROM plans WHERE date = ?').all(date))
     )();
@@ -45,6 +46,7 @@ function serveRouter(db) {
 
   router.post('/:date/:slot/log', (req, res) => {
     const { date, slot } = req.params;
+    assertValidDate(date);
     assertInDomain(slot, 'slot', 'slot');
     const created = db.transaction(() =>
       logPlannedRows(db, req.editor, db.prepare('SELECT * FROM plans WHERE date = ? AND slot = ?').all(date, slot))

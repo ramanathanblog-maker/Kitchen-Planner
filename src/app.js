@@ -13,6 +13,7 @@ const { editorMiddleware, readEditorFromCookie } = require('./routes/editor');
 const { resolveHouseholdRequest } = require('./routes/household');
 const { createAccessIdentityMiddleware } = require('./routes/access');
 const { errorHandler, pageErrorHandler } = require('./routes/errors');
+const { dateFieldsMiddleware } = require('./routes/validate');
 const { ingredientsRouter } = require('./routes/ingredients');
 const { familiesRouter } = require('./routes/families');
 const { itemsRouter } = require('./routes/items');
@@ -91,6 +92,7 @@ function buildHouseholdRoutes(db) {
 
   const api = express.Router();
   api.use(editorMiddleware);
+  api.use(dateFieldsMiddleware);
 
   api.use('/ingredients', ingredientsRouter(db));
   api.use('/families', familiesRouter(db));

@@ -107,17 +107,17 @@ test('Access: valid JWT for RP\'s email resolves to RP/rp.db with correct permis
     const res = await fetch(`${ctx.base}/api/plans`, {
       method: 'POST',
       headers: accessHeaders('rp@example.test', token),
-      body: JSON.stringify({ date: '2026-08-05', slot: 'morning', dish_item_id: dish.id }),
+      body: JSON.stringify({ date: '2099-08-05', slot: 'morning', dish_item_id: dish.id }),
     });
     assert.equal(res.status, 201);
-    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-08-05'").get().c, 1);
+    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-08-05'").get().c, 1);
 
     // RP still can't write into ps -- Access identity flows through the same
     // household-ownership check as the cookie/header path (6b), unchanged.
     const crossRes = await fetch(`${ctx.base}/api/plans`, {
       method: 'POST',
       headers: accessHeaders('rp@example.test', token, { 'X-Household': 'ps' }),
-      body: JSON.stringify({ date: '2026-08-05', slot: 'morning', dish_item_id: dish.id }),
+      body: JSON.stringify({ date: '2099-08-05', slot: 'morning', dish_item_id: dish.id }),
     });
     assert.equal(crossRes.status, 403);
   } finally {
@@ -133,11 +133,11 @@ test('Access: valid JWT for PS\'s email resolves to PS/ps.db, symmetric', async 
     const res = await fetch(`${ctx.base}/api/plans`, {
       method: 'POST',
       headers: accessHeaders('ps@example.test', token),
-      body: JSON.stringify({ date: '2026-08-06', slot: 'morning', dish_item_id: dish.id }),
+      body: JSON.stringify({ date: '2099-08-06', slot: 'morning', dish_item_id: dish.id }),
     });
     assert.equal(res.status, 201);
-    assert.equal(ctx.psDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-08-06'").get().c, 1);
-    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-08-06'").get().c, 0);
+    assert.equal(ctx.psDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-08-06'").get().c, 1);
+    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-08-06'").get().c, 0);
   } finally {
     await ctx.close();
   }
@@ -250,18 +250,18 @@ test('Access: valid Access JWT identity wins over a stale/mismatched X-Editor co
     const res = await fetch(`${ctx.base}/api/plans`, {
       method: 'POST',
       headers: accessHeaders('ps@example.test', token, { 'X-Editor': 'RP' }),
-      body: JSON.stringify({ date: '2026-08-07', slot: 'morning', dish_item_id: dish.id }),
+      body: JSON.stringify({ date: '2099-08-07', slot: 'morning', dish_item_id: dish.id }),
     });
     assert.equal(res.status, 201);
-    assert.equal(ctx.psDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-08-07'").get().c, 1, "must land in ps.db (the JWT-verified PS identity's own household)");
-    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-08-07'").get().c, 0, "must not land in rp.db (the stale header's household)");
+    assert.equal(ctx.psDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-08-07'").get().c, 1, "must land in ps.db (the JWT-verified PS identity's own household)");
+    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-08-07'").get().c, 0, "must not land in rp.db (the stale header's household)");
 
     // And an explicit attempt against rp (RP's own household) with the same
     // stale RP header still 403s, since the JWT-verified identity is PS.
     const crossRes = await fetch(`${ctx.base}/api/plans`, {
       method: 'POST',
       headers: accessHeaders('ps@example.test', token, { 'X-Editor': 'RP', 'X-Household': 'rp' }),
-      body: JSON.stringify({ date: '2026-08-07', slot: 'morning', dish_item_id: dish.id }),
+      body: JSON.stringify({ date: '2099-08-07', slot: 'morning', dish_item_id: dish.id }),
     });
     assert.equal(crossRes.status, 403);
   } finally {
@@ -276,10 +276,10 @@ test('Access: regression -- plain LAN cookie/header flow (no Access headers at a
     const res = await fetch(`${ctx.base}/api/plans`, {
       method: 'POST',
       headers: { 'X-Editor': 'RP', 'Content-Type': 'application/json' },
-      body: JSON.stringify({ date: '2026-08-08', slot: 'morning', dish_item_id: dish.id }),
+      body: JSON.stringify({ date: '2099-08-08', slot: 'morning', dish_item_id: dish.id }),
     });
     assert.equal(res.status, 201);
-    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-08-08'").get().c, 1);
+    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-08-08'").get().c, 1);
   } finally {
     await ctx.close();
   }

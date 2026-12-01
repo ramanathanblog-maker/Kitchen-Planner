@@ -11,6 +11,16 @@ const { ApiError } = require('./errors');
 const { assertInDomain, assertRequired } = require('./validate');
 const { logEvent } = require('./resource');
 
+// Natural keys for upsert: a teach with no `id` that matches an existing rule
+// on these columns updates that rule instead of inserting a duplicate (Audit
+// 2026-07-18 code #9; unique indexes in migration 010 are the backstop).
+// dish_compatibility_rules has no natural key (family- or item-level, either
+// side), so it keeps plain insert semantics.
+const NATURAL_KEYS = {
+  ingredient_family_rules: ['ingredient_id', 'family_id'],
+  dish_repeat_rules: ['dish_item_id'],
+};
+
 const TABLES = {
   ingredient_family_rules: {
     fields: ['ingredient_id', 'family_id', 'verdict', 'example_dish', 'rationale_tag', 'note', 'scope'],
@@ -61,14 +71,20 @@ function teachRouter(db) {
         if (!current) throw new ApiError(404, 'not_found');
       } else {
         assertRequired(body, spec.required);
+        const key = NATURAL_KEYS[body.table];
+        if (key) {
+          current = db
+            .prepare(`SELECT * FROM ${body.table} WHERE ${key.map((k) => `${k} = ?`).join(' AND ')}`)
+            .get(...key.map((k) => body[k])) || null;
+        }
       }
 
       let row;
       if (current) {
         db.prepare(
           `UPDATE ${body.table} SET ${cols.map((c) => `${c} = ?`).join(', ')}, version = version + 1, updated_at = datetime('now'), updated_by = ? WHERE id = ?`
-        ).run(...cols.map((c) => body[c]), req.editor, body.id);
-        row = db.prepare(`SELECT * FROM ${body.table} WHERE id = ?`).get(body.id);
+        ).run(...cols.map((c) => body[c]), req.editor, current.id);
+        row = db.prepare(`SELECT * FROM ${body.table} WHERE id = ?`).get(current.id);
       } else {
         const info = db
           .prepare(`INSERT INTO ${body.table} (${cols.join(', ')}, updated_by) VALUES (${cols.map(() => '?').join(', ')}, ?)`)

@@ -8,6 +8,7 @@
 //   - otherwise (update)                -> undo writes old_value's fields back
 const express = require('express');
 const { ApiError } = require('./errors');
+const { assertInDomain } = require('./validate');
 const { logEvent } = require('./resource');
 
 function knowledgeEventsRouter(db) {
@@ -50,18 +51,25 @@ function knowledgeEventsRouter(db) {
         after = null;
       } else if (newValue === null && oldValue !== null) {
         // was a delete -> undo re-inserts exactly as it was
+        if (oldValue.scope !== undefined) assertInDomain(oldValue.scope, 'scope', 'scope');
         const cols = Object.keys(oldValue);
         db.prepare(`INSERT INTO ${table} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`).run(
           ...cols.map((c) => oldValue[c])
         );
         after = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(rowId);
       } else {
-        // was an update -> undo writes old_value's fields back
-        const cols = Object.keys(oldValue).filter((c) => c !== 'id');
-        db.prepare(`UPDATE ${table} SET ${cols.map((c) => `${c} = ?`).join(', ')} WHERE id = ?`).run(
-          ...cols.map((c) => oldValue[c]),
-          rowId
-        );
+        // was an update -> undo writes old_value's fields back. On versioned
+        // tables the version moves *forward* past the current row instead of
+        // being restored verbatim: rewinding it would let a client still
+        // holding the pre-undo version overwrite the undo with no 409 (Audit
+        // 2026-07-18 code #7). Scope is re-validated for the same reason the
+        // rule routes validate it: undo must not be the one unchecked door.
+        if (oldValue.scope !== undefined) assertInDomain(oldValue.scope, 'scope', 'scope');
+        const cols = Object.keys(oldValue).filter((c) => c !== 'id' && c !== 'version');
+        const bumpVersion = before && before.version !== undefined;
+        db.prepare(
+          `UPDATE ${table} SET ${cols.map((c) => `${c} = ?`).join(', ')}${bumpVersion ? ', version = ?' : ''} WHERE id = ?`
+        ).run(...cols.map((c) => oldValue[c]), ...(bumpVersion ? [before.version + 1] : []), rowId);
         after = db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(rowId);
       }
 

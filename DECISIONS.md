@@ -167,3 +167,26 @@ PK: "delete the flat picker. unnecessary baggage. the wizard ui will be the defa
 7. **P3** layered an accent top border + accent-tinted pill background onto the existing `.tab-bar__item.is-active` (font-weight alone wasn't enough at 375px per CLAUDE.md's RP/PS phone-first mandate) — both using existing `--accent`/`--accent-tint` tokens, no new hues, no visual test (none exists for CSS in this repo).
 
 All work stayed out of `/src/engine/*`. Full suite: 137/137 passing (127 baseline + 10 new tests: 4 in `test/api.test.js` for P1a/b, 3 in `test/wizard.test.js` for P2a, 1 in `test/wizard.test.js` for P2c, 2 in `test/pages.test.js` for P2d/e).
+
+---
+
+## 2026-12 revisit — adoption reset
+
+**Context.** The handover report (2026-12-01) showed the app was effectively unused after 2026-07-18: PK made 144 edits, RP 3, PS none. Production still runs the July image (pre-Phase-6), with no backups and no tunnel. PK's diagnosis when asked: **too many taps, it didn't solve the real problem, and it looked and felt clunky.** Each earlier decision was re-checked against that, not against the specs that produced it. PK's explicit calls (handover list 1–14) stand unless noted.
+
+| # | Decision | Verdict | Why |
+|---|---|---|---|
+| 1 | Two SQLite files per household + system.db | **Keep** | PK's binding call. It also makes per-household backup/restore trivial. Nothing about adoption argues against it. |
+| 2 | Wizard (pattern hub) is the only planning path | **Keep the hub, change how you move through it** | The hub keeps every dish tied to the rules, which is worth keeping. The 3-level class→family→item drill per row (~9 rows × 3 taps) is what "too many taps" means. Now each row offers ranked one-tap picks inline, **Suggest a meal** fills the core rows in one tap, and "More" opens one searchable page grouped by class/family instead of a drill. The family-level URL still resolves for old links. |
+| 3 | Teach-on-reject writes a rule immediately | **Keep, harden** | Barely exercised, so there's no evidence against it. It now upserts (one rule per ingredient×family / per dish, migration 010) and moves behind a separate "Not this one" control, so it can't be mistaken for removing a chosen dish. |
+| 4 | `leftover_flag` as a global sticky checkbox on Shopping | **Retire from the UI** | It read as "bought", stayed set forever, and the engine never read it (`leftoverIngredientIds` is always passed empty). Shopping ticks are now shared "got it" marks that lapse after 7 days. The column stays; there's no destructive migration. |
+| 5 | LAN name picker identity | **Keep** | The Access path (6c) covers off-LAN. Nothing to change until 6c is deployed. |
+| 6 | Alpine + server-rendered pages, no bundler | **Keep** | It fits "maintainable by a non-developer in 5 years". The clunkiness was visual and interaction design, not the stack. |
+| 7 | Night pattern "interim" | **Settled: free-pick by design** | PK: "varies a lot". The five generously capped rows stay, the "interim/provisional" note goes, and night is never auto-filled. |
+| 8 | Dish names in English only (`name_ta` seeded, never shown) | **Reverse** | PK chose Tamil script primary with the romanised name beneath. All 199 dishes and the ingredients already carry `name_ta`. |
+| 9 | A5 token palette (olive accent, system font) | **Replace the token set** | The redesign defines a new token set in `public/theme.css`, still one file and still "no values outside tokens". It uses self-hosted OFL fonts (Fraunces, Hanken Grotesk, Noto Serif Tamil) so the PWA works offline. There are no CDNs and no CSS framework. |
+| 10 | Kiosk | **Keep, restyle** | No usage evidence either way, and it costs nothing. |
+| 11 | Placeholder taxonomy rows (cookies 1–3, bento) | **Exclude from suggestions** | They stay browsable but are marked, and are never offered as a one-tap pick. |
+| 12 | Scope of this round | **Redesign + v1 polish + archive import + taxonomy editor** | ICS feed and 6d are deferred. The archive format is unknown, so the import takes a documented CSV template (`date,slot,dish`) with a dry run and a one-tap undo. |
+
+**Fixes landed with this revisit (Phase A):** dated tests made time-proof; `date` validated everywhere (`dateFieldsMiddleware`, migration 010 deletes malformed special-day rows); the variety-rice choice now clears hidden rows in the same transaction as the choice (audit #10); teach upserts plus unique indexes (audit #9); undo moves `version` forward and re-validates `scope` (audit #7).

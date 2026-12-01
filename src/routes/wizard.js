@@ -6,7 +6,7 @@
 // have (amendment §9 "stepper caps at max").
 const express = require('express');
 const { ApiError } = require('./errors');
-const { assertRequired, assertInDomain } = require('./validate');
+const { assertRequired, assertInDomain, assertValidDate } = require('./validate');
 const { logEvent } = require('./resource');
 const { assertPlanEditable } = require('./planLock');
 const { readEditorFromCookie } = require('./editor');
@@ -31,6 +31,7 @@ function pageRouter(db) {
 
   router.get('/:date/:slot', (req, res) => {
     const { date, slot } = req.params;
+    assertValidDate(date);
     assertInDomain(slot, 'slot', 'slot');
     const hub = getHubData(db, { date, slot });
     const editor = readEditorFromCookie(req);
@@ -41,6 +42,7 @@ function pageRouter(db) {
   router.get('/:date/:slot/:rowSlug', (req, res) => {
     const { date, slot, rowSlug: slug } = req.params;
     const editor = readEditorFromCookie(req);
+    assertValidDate(date);
     assertInDomain(slot, 'slot', 'slot');
     const pattern = getSlotPattern(db, slot);
     const row = findRowBySlug(pattern, slug);
@@ -82,6 +84,7 @@ function pageRouter(db) {
     const { date, slot, rowSlug: slug } = req.params;
     const familyId = Number(req.params.familyId);
     const editor = readEditorFromCookie(req);
+    assertValidDate(date);
     assertInDomain(slot, 'slot', 'slot');
     const pattern = getSlotPattern(db, slot);
     const row = findRowBySlug(pattern, slug);
@@ -103,6 +106,48 @@ function pageRouter(db) {
 // collapsed implements the "variety rice hides & clears other rows" behavior
 // (amendment §4), both driven entirely by the meal_patterns settings data, no
 // hard-coded role names.
+// Rows a chosen collapses_pattern dish (variety rice) hides, cleared inside the
+// caller's transaction. Used by /choose itself (Audit 2026-07-18 code #10: the
+// client used to sequence choose -> clear-collapsed as two calls, so a dropped
+// connection between them left invisible plans feeding shopping and the engine)
+// and by the legacy /clear-collapsed endpoint, kept for idempotent retries.
+function clearCollapsedRows(db, editor, date, slot) {
+  const pattern = getSlotPattern(db, slot);
+  const collapseRow = pattern.rows.find((r) => r.collapses_pattern);
+  if (!collapseRow) return [];
+  const allowed = new Set(collapseRow.collapsed_allows || []);
+  const hiddenRows = pattern.rows.filter((r) => r !== collapseRow && !allowed.has(r.role));
+  const removed = [];
+  for (const r of hiddenRows) {
+    const chosen = chosenForRole(db, { date, slot, role: r.role, filterClass: r.filter_class });
+    for (const c of chosen) {
+      const current = db.prepare('SELECT * FROM plans WHERE id = ?').get(c.plan_id);
+      db.prepare('DELETE FROM plans WHERE id = ?').run(c.plan_id);
+      logEvent(db, { who: editor, tableName: 'plans', rowId: c.plan_id, oldValue: current, newValue: null, source: 'manual_edit' });
+      removed.push(c.plan_id);
+    }
+  }
+  return removed;
+}
+
+// Inserts one chosen dish into a hub row, enforcing the row's max cap, and --
+// for a collapses_pattern row -- clearing the rows it hides, all in the
+// caller's transaction. Shared by /choose and /fill.
+function insertChoice(db, editor, { date, slot, row, dishItemId }) {
+  const chosen = chosenForRole(db, { date, slot, role: row.role, filterClass: row.filter_class });
+  if (chosen.length >= row.max) {
+    throw new ApiError(409, `row "${row.label}" is already at its max of ${row.max}`);
+  }
+  const nextOrdering = chosen.length === 0 ? 0 : Math.max(...chosen.map((c) => c.ordering)) + 1;
+  const info = db
+    .prepare('INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES (?, ?, ?, ?)')
+    .run(date, slot, dishItemId, nextOrdering);
+  const plan = db.prepare('SELECT * FROM plans WHERE id = ?').get(info.lastInsertRowid);
+  logEvent(db, { who: editor, tableName: 'plans', rowId: plan.id, oldValue: null, newValue: plan, source: 'manual_edit' });
+  const cleared = row.collapses_pattern ? clearCollapsedRows(db, editor, date, slot) : [];
+  return { plan, cleared };
+}
+
 function apiRouter(db) {
   const router = express.Router();
 
@@ -129,17 +174,8 @@ function apiRouter(db) {
     assertPlanEditable(req.editor, body.date);
 
     const created = db.transaction(() => {
-      const chosen = chosenForRole(db, { date: body.date, slot: body.slot, role: row.role, filterClass: row.filter_class });
-      if (chosen.length >= row.max) {
-        throw new ApiError(409, `row "${row.label}" is already at its max of ${row.max}`);
-      }
-      const nextOrdering = chosen.length === 0 ? 0 : Math.max(...chosen.map((c) => c.ordering)) + 1;
-      const info = db
-        .prepare('INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES (?, ?, ?, ?)')
-        .run(body.date, body.slot, dishItemId, nextOrdering);
-      const plan = db.prepare('SELECT * FROM plans WHERE id = ?').get(info.lastInsertRowid);
-      logEvent(db, { who: req.editor, tableName: 'plans', rowId: plan.id, oldValue: null, newValue: plan, source: 'manual_edit' });
-      return plan;
+      const { plan, cleared } = insertChoice(db, req.editor, { date: body.date, slot: body.slot, row, dishItemId });
+      return { ...plan, cleared };
     })();
 
     res.status(201).json(created);
@@ -152,30 +188,11 @@ function apiRouter(db) {
     assertRequired(body, ['date', 'slot']);
     assertInDomain(body.slot, 'slot', 'slot');
     assertPlanEditable(req.editor, body.date);
-    const pattern = getSlotPattern(db, body.slot);
-    const collapseRow = pattern.rows.find((r) => r.collapses_pattern);
-    if (!collapseRow) return res.status(200).json({ cleared: [] });
-    const allowed = new Set(collapseRow.collapsed_allows || []);
-    const hiddenRows = pattern.rows.filter((r) => r !== collapseRow && !allowed.has(r.role));
-
-    const cleared = db.transaction(() => {
-      const removed = [];
-      for (const r of hiddenRows) {
-        const chosen = chosenForRole(db, { date: body.date, slot: body.slot, role: r.role, filterClass: r.filter_class });
-        for (const c of chosen) {
-          const current = db.prepare('SELECT * FROM plans WHERE id = ?').get(c.plan_id);
-          db.prepare('DELETE FROM plans WHERE id = ?').run(c.plan_id);
-          logEvent(db, { who: req.editor, tableName: 'plans', rowId: c.plan_id, oldValue: current, newValue: null, source: 'manual_edit' });
-          removed.push(c.plan_id);
-        }
-      }
-      return removed;
-    })();
-
+    const cleared = db.transaction(() => clearCollapsedRows(db, req.editor, body.date, body.slot))();
     res.status(200).json({ cleared });
   });
 
   return router;
 }
 
-module.exports = { pageRouter, apiRouter };
+module.exports = { pageRouter, apiRouter, insertChoice, clearCollapsedRows };

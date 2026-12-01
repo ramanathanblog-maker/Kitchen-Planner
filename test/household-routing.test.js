@@ -79,12 +79,12 @@ test('household routing: RP write with no override lands in rp.db, no visible ch
     const res = await fetch(`${ctx.base}/api/plans`, {
       method: 'POST',
       headers: rp(),
-      body: JSON.stringify({ date: '2026-07-25', slot: 'morning', dish_item_id: dish.id }),
+      body: JSON.stringify({ date: '2099-07-25', slot: 'morning', dish_item_id: dish.id }),
     });
     assert.equal(res.status, 201);
-    const row = ctx.rpDb.prepare("SELECT * FROM plans WHERE date = '2026-07-25'").get();
+    const row = ctx.rpDb.prepare("SELECT * FROM plans WHERE date = '2099-07-25'").get();
     assert.ok(row, 'plan must land in rp.db');
-    assert.equal(ctx.psDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-07-25'").get().c, 0);
+    assert.equal(ctx.psDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-07-25'").get().c, 0);
   } finally {
     await ctx.close();
   }
@@ -97,11 +97,11 @@ test('household routing: RP write with X-Household: ps -> 403, and nothing is wr
     const res = await fetch(`${ctx.base}/api/plans`, {
       method: 'POST',
       headers: rp({ 'X-Household': 'ps' }),
-      body: JSON.stringify({ date: '2026-07-25', slot: 'morning', dish_item_id: dish.id }),
+      body: JSON.stringify({ date: '2099-07-25', slot: 'morning', dish_item_id: dish.id }),
     });
     assert.equal(res.status, 403);
-    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-07-25'").get().c, 0);
-    assert.equal(ctx.psDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-07-25'").get().c, 0);
+    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-07-25'").get().c, 0);
+    assert.equal(ctx.psDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-07-25'").get().c, 0);
   } finally {
     await ctx.close();
   }
@@ -111,15 +111,15 @@ test('household routing: RP read with X-Household: ps -> 200 and reflects ps.db 
   const ctx = await startServer();
   try {
     const psDish = ctx.psDb.prepare("SELECT id FROM dish_items WHERE external_id = 'dish_001'").get();
-    ctx.psDb.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES ('2026-07-26', 'morning', ?, 0)").run(psDish.id);
+    ctx.psDb.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES ('2099-07-26', 'morning', ?, 0)").run(psDish.id);
 
-    const res = await fetch(`${ctx.base}/api/plans?date=2026-07-26`, { headers: rp({ 'X-Household': 'ps' }) });
+    const res = await fetch(`${ctx.base}/api/plans?date=2099-07-26`, { headers: rp({ 'X-Household': 'ps' }) });
     assert.equal(res.status, 200);
     const rows = await res.json();
     assert.equal(rows.length, 1);
     assert.equal(rows[0].dish_item_id, psDish.id);
 
-    const rpSideRes = await fetch(`${ctx.base}/api/plans?date=2026-07-26`, { headers: rp() });
+    const rpSideRes = await fetch(`${ctx.base}/api/plans?date=2099-07-26`, { headers: rp() });
     const rpSideRows = await rpSideRes.json();
     assert.equal(rpSideRows.length, 0, 'rp.db must not have this plan -- proves real cross-db routing, not a shared db');
   } finally {
@@ -135,12 +135,12 @@ test('household routing: PS write with X-Household: rp -> 403; PS read with X-Ho
     const writeRes = await fetch(`${ctx.base}/api/plans`, {
       method: 'POST',
       headers: ps({ 'X-Household': 'rp' }),
-      body: JSON.stringify({ date: '2026-07-27', slot: 'morning', dish_item_id: dish.id }),
+      body: JSON.stringify({ date: '2099-07-27', slot: 'morning', dish_item_id: dish.id }),
     });
     assert.equal(writeRes.status, 403);
 
-    ctx.rpDb.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES ('2026-07-27', 'morning', ?, 0)").run(dish.id);
-    const readRes = await fetch(`${ctx.base}/api/plans?date=2026-07-27`, { headers: ps({ 'X-Household': 'rp' }) });
+    ctx.rpDb.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES ('2099-07-27', 'morning', ?, 0)").run(dish.id);
+    const readRes = await fetch(`${ctx.base}/api/plans?date=2099-07-27`, { headers: ps({ 'X-Household': 'rp' }) });
     assert.equal(readRes.status, 200);
     const rows = await readRes.json();
     assert.equal(rows.length, 1);
@@ -156,11 +156,11 @@ test('household routing: PK write with X-Household: ps -> succeeds and lands in 
     const res = await fetch(`${ctx.base}/api/plans`, {
       method: 'POST',
       headers: pk({ 'X-Household': 'ps' }),
-      body: JSON.stringify({ date: '2026-07-28', slot: 'morning', dish_item_id: dish.id }),
+      body: JSON.stringify({ date: '2099-07-28', slot: 'morning', dish_item_id: dish.id }),
     });
     assert.equal(res.status, 201);
-    assert.equal(ctx.psDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-07-28'").get().c, 1);
-    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2026-07-28'").get().c, 0);
+    assert.equal(ctx.psDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-07-28'").get().c, 1);
+    assert.equal(ctx.rpDb.prepare("SELECT COUNT(*) c FROM plans WHERE date = '2099-07-28'").get().c, 0);
   } finally {
     await ctx.close();
   }
@@ -170,9 +170,9 @@ test('household routing: PK read with X-Household: ps -> 200 and reflects ps.db 
   const ctx = await startServer();
   try {
     const psDish = ctx.psDb.prepare("SELECT id FROM dish_items WHERE external_id = 'dish_001'").get();
-    ctx.psDb.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES ('2026-07-29', 'morning', ?, 0)").run(psDish.id);
+    ctx.psDb.prepare("INSERT INTO plans (date, slot, dish_item_id, ordering) VALUES ('2099-07-29', 'morning', ?, 0)").run(psDish.id);
 
-    const res = await fetch(`${ctx.base}/api/plans?date=2026-07-29`, { headers: pk({ 'X-Household': 'ps' }) });
+    const res = await fetch(`${ctx.base}/api/plans?date=2099-07-29`, { headers: pk({ 'X-Household': 'ps' }) });
     assert.equal(res.status, 200);
     const rows = await res.json();
     assert.equal(rows.length, 1);
@@ -236,12 +236,12 @@ test('household routing: meal_patterns/settings are per-household -- editing rp.
     rpPatterns.morning.rows[0].label = 'Changed On RP Only';
     ctx.rpDb.prepare("UPDATE settings SET value = ? WHERE key = 'meal_patterns'").run(JSON.stringify(rpPatterns));
 
-    const psRes = await fetch(`${ctx.base}/plan/2026-07-20/morning?household=ps`);
+    const psRes = await fetch(`${ctx.base}/plan/2099-07-20/morning?household=ps`);
     assert.equal(psRes.status, 200);
     const psHtml = await psRes.text();
     assert.ok(!psHtml.includes('Changed On RP Only'), 'ps.db settings must be unaffected by an rp.db-only edit');
 
-    const rpRes = await fetch(`${ctx.base}/plan/2026-07-20/morning`);
+    const rpRes = await fetch(`${ctx.base}/plan/2099-07-20/morning`);
     const rpHtml = await rpRes.text();
     assert.ok(rpHtml.includes('Changed On RP Only'), 'rp.db must reflect its own edit');
   } finally {
