@@ -45,7 +45,7 @@ test('seed loader is idempotent: counts stable across two runs', () => {
   }
 });
 
-test('taxonomy v1.7 counts: 18 classes, 78 ingredients, 199 items', () => {
+test('taxonomy v1.8 counts: 18 classes, 76 ingredients (tomato/cucumber duplicates merged), 199 items', () => {
   const dbPath = tmpDbPath();
   try {
     const db = openDb(dbPath);
@@ -55,7 +55,7 @@ test('taxonomy v1.7 counts: 18 classes, 78 ingredients, 199 items', () => {
     const ingredientCount = db.prepare("SELECT COUNT(*) c FROM ingredients WHERE origin='seed'").get().c;
     assert.equal(classCount, 18);
     assert.equal(itemCount, 199);
-    assert.equal(ingredientCount, 78);
+    assert.equal(ingredientCount, 76);
     db.close();
   } finally {
     cleanup(dbPath);

@@ -14,6 +14,7 @@
 // references it yet. No engine change: same rows, same rules.
 const { logEvent } = require('../routes/resource');
 const { ApiError } = require('../routes/errors');
+const { suggestTamil } = require('./tamil');
 
 const NEVER_VERDICTS = new Set(['never', 'avoid']);
 const VEG_CATEGORIES = ['vegetable', 'greens'];
@@ -158,7 +159,10 @@ function dishWithIngredients(db, dishId) {
 
 function createDish(db, editor, family, ing) {
   const enName = nameFor(namingPattern(db, family, 'en'), ing.name_en);
-  const taName = ing.name_ta ? nameFor(namingPattern(db, family, 'ta'), ing.name_ta) : null;
+  // Tamil always comes out automatically: the style's own Tamil pattern when it
+  // has one, else a suggestion from the English name.
+  const taPattern = namingPattern(db, family, 'ta');
+  const taName = ing.name_ta && taPattern ? nameFor(taPattern, ing.name_ta) : suggestTamil(db, enName).name_ta || null;
   const { meal_role: mealRole, can_lead: canLead } = dishDefaults(db, family);
   if (!mealRole) throw new ApiError(400, `the style "${styleName(family)}" has no meal role yet — add one of its dishes first`);
   const isOnion = /^(onion|vengayam?|small onion|shallot)/i.test(ing.name_en) || (ing.aliases || '').toLowerCase().includes('onion');
@@ -277,7 +281,7 @@ function createStyle(db, editor, { classId, name_en: nameEn, name_ta: nameTa, pl
         `INSERT INTO dish_families (name_en, name_ta, parent_id, heaviness, slot_fit, origin, meal_role, can_lead, updated_by)
          VALUES (?, ?, ?, ?, ?, 'user', ?, ?, ?)`
       )
-      .run(name, (nameTa || '').trim() || null, cls.id, sibling.heaviness, sibling.slot_fit, sibling.meal_role, sibling.can_lead, editor);
+      .run(name, (nameTa || '').trim() || suggestTamil(db, name).name_ta || null, cls.id, sibling.heaviness, sibling.slot_fit, sibling.meal_role, sibling.can_lead, editor);
     const family = db.prepare('SELECT * FROM dish_families WHERE id = ?').get(info.lastInsertRowid);
     logEvent(db, { who: editor, tableName: 'dish_families', rowId: family.id, oldValue: null, newValue: family, source: 'manual_edit' });
     if (plain) {

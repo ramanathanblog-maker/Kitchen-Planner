@@ -61,7 +61,7 @@ test('GET /health reports real DB connectivity, migration version, and taxonomy 
     assert.equal(body.ok, true);
     assert.equal(body.db, 'ready');
     assert.ok(body.migration, 'migration must report the actual applied schema_migrations version, not null');
-    assert.equal(body.taxonomy_version, '1.7');
+    assert.equal(body.taxonomy_version, '1.8');
     assert.match(body.taxonomy_json_sha256, /^[0-9a-f]{64}$/);
   } finally {
     await ctx.close();

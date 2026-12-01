@@ -30,23 +30,26 @@ function upsertSetting(db, key, value) {
 // Seed-origin upsert keyed by the JSON's stable external_id, so renaming a JSON entry
 // updates the existing row in place rather than orphaning it. Never touches a row a
 // user has since edited (origin='user').
-function upsertFamily(db, { external_id, name_en, parent_id = null, slot_fit, meal_role = null, can_lead = null, notes = null }) {
+// name_ta: the JSON has carried Tamil names for every class/family/subfamily
+// since v1.4, but the loader used to drop them (every dish_families.name_ta was
+// NULL) — 2026-12 fix, so styles show and name new dishes in Tamil.
+function upsertFamily(db, { external_id, name_en, name_ta = null, parent_id = null, slot_fit, meal_role = null, can_lead = null, notes = null }) {
   const existing = db.prepare('SELECT id, origin FROM dish_families WHERE external_id = ?').get(external_id);
   if (existing) {
     if (existing.origin === 'seed') {
       db.prepare(
-        `UPDATE dish_families SET name_en = ?, parent_id = ?, slot_fit = ?, meal_role = ?, can_lead = ?, notes = ?, updated_at = datetime('now')
+        `UPDATE dish_families SET name_en = ?, name_ta = ?, parent_id = ?, slot_fit = ?, meal_role = ?, can_lead = ?, notes = ?, updated_at = datetime('now')
          WHERE id = ?`
-      ).run(name_en, parent_id, JSON.stringify(slot_fit), meal_role, can_lead, notes, existing.id);
+      ).run(name_en, name_ta, parent_id, JSON.stringify(slot_fit), meal_role, can_lead, notes, existing.id);
     }
     return existing.id;
   }
   const info = db
     .prepare(
-      `INSERT INTO dish_families (external_id, name_en, parent_id, slot_fit, meal_role, can_lead, notes, origin)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'seed')`
+      `INSERT INTO dish_families (external_id, name_en, name_ta, parent_id, slot_fit, meal_role, can_lead, notes, origin)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'seed')`
     )
-    .run(external_id, name_en, parent_id, JSON.stringify(slot_fit), meal_role, can_lead, notes);
+    .run(external_id, name_en, name_ta, parent_id, JSON.stringify(slot_fit), meal_role, can_lead, notes);
   return info.lastInsertRowid;
 }
 
@@ -198,7 +201,9 @@ function clearStaleSeedRows(db, currentIds) {
     .all(JSON.stringify([...ingredientIds]));
   for (const { id, external_id } of staleIngredientRows) {
     if (external_id !== null) {
-      const linkRefs = db.prepare('SELECT id FROM dish_item_ingredients WHERE ingredient_id = ?').all(id);
+      // dish_item_ingredients has a composite key (no id column) — this path had
+      // never run until the first ingredient retirement (v1.8 merges).
+      const linkRefs = db.prepare('SELECT dish_item_id AS id FROM dish_item_ingredients WHERE ingredient_id = ?').all(id);
       const ruleRefs = db.prepare('SELECT id FROM ingredient_family_rules WHERE ingredient_id = ?').all(id);
       if (linkRefs.length || ruleRefs.length) {
         const refs = [];
@@ -213,6 +218,38 @@ function clearStaleSeedRows(db, currentIds) {
     db.prepare('DELETE FROM ingredient_family_rules WHERE ingredient_id = ?').run(id);
     db.prepare('DELETE FROM ingredients WHERE id = ?').run(id);
   }
+}
+
+// Ingredient merges (v1.8: tomato -> thakkali, cucumber -> vellarikkai). A JSON
+// vegetable may list `merged_ids`: retired external ids it replaces. Before the
+// stale-row sweep, every household reference to a retired ingredient is moved
+// onto the survivor — dish links (incl. a household's own dishes) and taught
+// ingredient-family rules (if both exist for the same style, the survivor's
+// rule is kept). The retired row is then unreferenced and the normal sweep
+// deletes it, instead of the loader stopping with StaleSeedRowReferencedError.
+function applyIngredientMerges(db, vegetables, ingredientIdByExternalId) {
+  const moved = [];
+  for (const veg of vegetables) {
+    for (const oldExternalId of veg.merged_ids || []) {
+      const old = db.prepare('SELECT id FROM ingredients WHERE external_id = ?').get(oldExternalId);
+      const survivorId = ingredientIdByExternalId[veg.id];
+      if (!old || !survivorId || old.id === survivorId) continue;
+      for (const link of db.prepare('SELECT dish_item_id, role FROM dish_item_ingredients WHERE ingredient_id = ?').all(old.id)) {
+        db.prepare(
+          `INSERT INTO dish_item_ingredients (dish_item_id, ingredient_id, role) VALUES (?, ?, ?)
+           ON CONFLICT(dish_item_id, ingredient_id) DO NOTHING`
+        ).run(link.dish_item_id, survivorId, link.role);
+      }
+      db.prepare('DELETE FROM dish_item_ingredients WHERE ingredient_id = ?').run(old.id);
+      for (const rule of db.prepare('SELECT * FROM ingredient_family_rules WHERE ingredient_id = ?').all(old.id)) {
+        const clash = db.prepare('SELECT id FROM ingredient_family_rules WHERE ingredient_id = ? AND family_id = ?').get(survivorId, rule.family_id);
+        if (clash) db.prepare('DELETE FROM ingredient_family_rules WHERE id = ?').run(rule.id);
+        else db.prepare('UPDATE ingredient_family_rules SET ingredient_id = ? WHERE id = ?').run(survivorId, rule.id);
+      }
+      moved.push(`${oldExternalId} -> ${veg.id}`);
+    }
+  }
+  return moved;
 }
 
 function seedIngredientRegistry(db, vegetables) {
@@ -238,6 +275,7 @@ function seedDishClasses(db, dishClasses, ingredientIdByExternalId) {
     const classRowId = upsertFamily(db, {
       external_id: cls.id,
       name_en: titleCase(cls.name_en),
+      name_ta: cls.name_ta || null,
       parent_id: null,
       slot_fit: cls.slot_fit,
     });
@@ -248,6 +286,7 @@ function seedDishClasses(db, dishClasses, ingredientIdByExternalId) {
       familyRowIdByExternalId[fam.id] = upsertFamily(db, {
         external_id: fam.id,
         name_en: titleCase(fam.name_en),
+        name_ta: fam.name_ta || null,
         parent_id: classRowId,
         slot_fit: fam.slot_fit,
         meal_role: fam.meal_role || null,
@@ -262,6 +301,7 @@ function seedDishClasses(db, dishClasses, ingredientIdByExternalId) {
       subfamilyRowIdByExternalId[subfam.id] = upsertFamily(db, {
         external_id: subfam.id,
         name_en: titleCase(subfam.name_en),
+        name_ta: subfam.name_ta || null,
         parent_id: parentFamilyRowId,
         slot_fit: subfam.slot_fit,
         meal_role: subfam.meal_role || null,
@@ -289,6 +329,16 @@ function seedDishClasses(db, dishClasses, ingredientIdByExternalId) {
       counts.items++;
 
       const roles = item.ingredient_roles || { primary: [], support: [] };
+      // A seed dish's ingredient links mirror the JSON exactly: a link the JSON
+      // no longer lists (e.g. veg_052 tomato -> veg_075 thakkali in v1.8) is
+      // removed, so a retired ingredient isn't left referenced. Only seed dishes
+      // reach this point; a household's own dishes are never touched.
+      const wanted = new Set([...(roles.primary || []), ...(roles.support || [])].map((x) => ingredientIdByExternalId[x]).filter(Boolean));
+      for (const link of db.prepare('SELECT ingredient_id FROM dish_item_ingredients WHERE dish_item_id = ?').all(itemId)) {
+        if (!wanted.has(link.ingredient_id)) {
+          db.prepare('DELETE FROM dish_item_ingredients WHERE dish_item_id = ? AND ingredient_id = ?').run(itemId, link.ingredient_id);
+        }
+      }
       for (const role of ['primary', 'support']) {
         for (const vegExternalId of roles[role] || []) {
           const ingredientId = ingredientIdByExternalId[vegExternalId];
@@ -373,6 +423,7 @@ function seed(db, jsonPath = JSON_PATH) {
     // before we check what, if anything, is still stuck pointing at the old row.
     const ingredientIds = seedIngredientRegistry(db, data.vegetables);
     const counts = seedDishClasses(db, data.dish_classes, ingredientIds);
+    counts.merged = applyIngredientMerges(db, data.vegetables, ingredientIds);
     seedInterviewRules(db);
     clearStaleSeedRows(db, collectCurrentExternalIds(data.dish_classes, data.vegetables));
 
@@ -389,4 +440,4 @@ if (require.main === module) {
   db.close();
 }
 
-module.exports = { seed, loadJson, titleCase, clearStaleSeedRows, collectCurrentExternalIds, StaleSeedRowReferencedError };
+module.exports = { seed, loadJson, titleCase, clearStaleSeedRows, collectCurrentExternalIds, applyIngredientMerges, StaleSeedRowReferencedError };

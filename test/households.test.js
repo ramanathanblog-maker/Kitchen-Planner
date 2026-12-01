@@ -98,7 +98,7 @@ test('system.db: household CHECK constraint rejects anything other than rp/ps/NU
   }
 });
 
-test('two household DBs migrate and seed independently, each verifying clean at the expected 18/78/199 counts', () => {
+test('two household DBs migrate and seed independently, each verifying clean at the expected 18/76/199 counts', () => {
   const rpPath = tmpDbPath('rp');
   const psPath = tmpDbPath('ps');
   try {
@@ -116,7 +116,7 @@ test('two household DBs migrate and seed independently, each verifying clean at 
       const ingredientCount = db.prepare("SELECT COUNT(*) c FROM ingredients WHERE origin='seed'").get().c;
       assert.equal(classCount, 18);
       assert.equal(itemCount, 199);
-      assert.equal(ingredientCount, 78);
+      assert.equal(ingredientCount, 76);
     }
 
     // ps.db starts clean of household-specific data (no plans/knowledge_events),

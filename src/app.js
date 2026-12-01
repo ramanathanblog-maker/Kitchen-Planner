@@ -42,6 +42,7 @@ const { getDisplayShoppingData } = require('./routes/display');
 const { ingredientsForRange } = require('./routes/shopping');
 const { pageRouter: wizardPageRouter, apiRouter: wizardApiRouter } = require('./routes/wizard');
 const { pageRouter: pairsPageRouter, apiRouter: pairsApiRouter } = require('./routes/pairings');
+const { suggestTamil } = require('./data/tamil');
 
 // Builds the full route tree for one household's db -- everything that used to
 // live directly in createApp before Phase 6b, unchanged, just parameterized on
@@ -116,6 +117,10 @@ function buildHouseholdRoutes(db) {
   api.use('/special_day_assignments', specialDayAssignmentsRouter(db));
   api.use('/wizard', wizardApiRouter(db));
   api.use('/pairings', pairsApiRouter(db));
+  // Automatic Tamil suggestion for a typed romanised name (PK 2026-12).
+  api.get('/tamil', (req, res) => {
+    res.json(suggestTamil(db, String(req.query.text || '').slice(0, 120)));
+  });
 
   router.use('/api', api);
   router.use('/api', errorHandler);

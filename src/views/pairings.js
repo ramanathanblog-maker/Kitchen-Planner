@@ -65,6 +65,16 @@ function pairsScript() {
           const el = document.getElementById('pair-counts');
           if (el) el.textContent = counts.goes + ' go well · ' + counts.never + ' never · ' + counts.unset + ' not set';
         },
+        // Fill the Tamil name from what's typed, until the person edits it.
+        async autoTamil() {
+          if (!this.newStyle || this.newStyle.taEdited) return;
+          const text = this.newStyle.name_en.trim();
+          if (!text) { this.newStyle.name_ta = ''; return; }
+          try {
+            const res = await fetch('/api/tamil?text=' + encodeURIComponent(text));
+            if (res.ok && this.newStyle && !this.newStyle.taEdited) this.newStyle.name_ta = (await res.json()).name_ta;
+          } catch (e) { /* offline: leave it for the person */ }
+        },
         async addStyle() {
           if (this.busy || !this.newStyle) return;
           if (!this.newStyle.name_en.trim()) { kpShowError('Give the style a name.'); return; }
@@ -137,8 +147,8 @@ function renderPairsIndex({ classes, ingredients, editor = null, tab = 'dish' })
         <div class="sheet sheet--static" role="dialog" aria-modal="true">
           <span class="eyebrow" x-text="'New style under ' + newStyle.className"></span>
           <h2 style="margin:8px 0 var(--s-4)">Add a dish style</h2>
-          <label class="field"><span class="field__label">Name</span><input class="input" x-model="newStyle.name_en" placeholder="e.g. Poricha Kuzhambu"></label>
-          <label class="field"><span class="field__label">Tamil name (optional)</span><input class="input" x-model="newStyle.name_ta" lang="ta" placeholder="பொரிச்ச குழம்பு"></label>
+          <label class="field"><span class="field__label">Name</span><input class="input" x-model="newStyle.name_en" @input.debounce.250ms="autoTamil()" placeholder="e.g. Poricha Kuzhambu"></label>
+          <label class="field"><span class="field__label">Tamil name — filled in for you, change it if it’s off</span><input class="input" x-model="newStyle.name_ta" @input="newStyle.taEdited = true" lang="ta" placeholder="பொரிச்ச குழம்பு"></label>
           <label class="check"><input type="checkbox" x-model="newStyle.plain"> It can also be made plain, with no vegetable</label>
           <p class="muted small" style="margin:var(--s-3) 0">Next you’ll tap the vegetables that go in it.</p>
           <button class="btn btn-ink btn--block" :disabled="busy" @click="addStyle()">Add style</button>
