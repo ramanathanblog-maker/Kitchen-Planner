@@ -588,4 +588,4 @@ It has to read at 48–60 px, so: one bold shape, no fine detail, no text.
 ```
 Square 1:1 app icon, 1024 × 1024. Solid deep leaf-green background (#2D5A3D) filling the whole square edge to edge — no border, no rounded corners, no shadow, no gradient frame. In the centre, one simple bold shape: a single stylised curry-leaf sprig (5–7 leaflets) in warm cream (#F4EFE6), with a soft watercolour texture inside the shape but crisp, clean edges. The sprig fits inside the middle 60% of the square, leaving a wide empty margin all round (the phone crops the corners). Flat, calm, recognisable at very small size. No text, no letters, no plate, no bowl, no other objects, no watermark.
 ```
-Claude makes `icon-192.png`, `icon-512.png` and a maskable version from it.
+Done 2026-12-02: `icon-192.png`, `icon-512.png`, `icon-maskable-512.png`, `apple-touch-icon.png` (180), `favicon-32.png` in `public/icons/`.
