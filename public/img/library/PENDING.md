@@ -22,7 +22,6 @@ Indian style, soft cream background, no text"*.
 | veg_031 | Kothavarangai | கொத்தவரங்காய் | cluster beans — a bunch of slim, flat, straight green guar pods (a plain prompt gave a pea pod) |
 | veg_032 | Manathakkali | மணத்தக்காளி | black nightshade — small green/black berries with leaves |
 | veg_034 | Peerkangai | பீர்க்கங்காய் | ridge gourd — long, ridged green gourd |
-| veg_036 | Vallarai Keerai | வல்லாரைக் கீரை | Indian pennywort — round leaves, a single bunch |
 | veg_037 | Araikeerai | அரைக்கீரை | amaranth leaves, a single bunch |
 | veg_038 | Murungakeerai | முருங்கைக்கீரை | moringa leaves, a single sprig |
 | veg_039 | Paalak Keerai | பாலக் கீரை | spinach, a single bunch |
