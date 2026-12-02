@@ -8,7 +8,6 @@ style, soft cream background, no text"*. Check each by eye; save as
 `veg/<id>.png` or `family/<id>.png`; delete the line here.
 
 ## Vegetables & greens (veg/)
-- veg_019 karunaikkizhangu (karunai yam, a small wild yam)
 - veg_020 kovakkai (ivy gourd, tindora)
 - veg_021 vazhaikkai (raw green plantain)
 - veg_027 sweet corn (corn cob)
