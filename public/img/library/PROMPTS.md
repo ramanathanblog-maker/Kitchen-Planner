@@ -576,3 +576,16 @@ Subject: one coconut broken in half showing the white flesh, with some grated co
 Square 1:1 image. Soft watercolour botanical illustration, hand-painted look with gentle washes and fine pencil-like edges. Plain, flat soft cream background (#FDFCF1) edge to edge — no texture, no table, no shadow, no border, no frame. A single subject (one item or one small group, exactly as described), centred, filling about 70% of the frame with even margin on all sides. Natural, realistic colours. No text, no labels, no watermark, no hands, no people.
 Subject: two small yellow Indian lemons, one cut in half.
 ```
+
+---
+
+## D. App icon (home-screen icon) → `public/icons/`
+The current icon is a plain green square from the first build. This is the
+picture RP and PS tap every day, so it is the one image still worth making.
+It has to read at 48–60 px, so: one bold shape, no fine detail, no text.
+
+### D1. `icon` — app icon
+```
+Square 1:1 app icon, 1024 × 1024. Solid deep leaf-green background (#2D5A3D) filling the whole square edge to edge — no border, no rounded corners, no shadow, no gradient frame. In the centre, one simple bold shape: a single stylised curry-leaf sprig (5–7 leaflets) in warm cream (#F4EFE6), with a soft watercolour texture inside the shape but crisp, clean edges. The sprig fits inside the middle 60% of the square, leaving a wide empty margin all round (the phone crops the corners). Flat, calm, recognisable at very small size. No text, no letters, no plate, no bowl, no other objects, no watermark.
+```
+Claude makes `icon-192.png`, `icon-512.png` and a maskable version from it.
