@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-03 00:16 IST
+last_updated: 2026-12-03 00:21 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -20,6 +20,13 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   needs `docker compose up -d --build kitchen-planner`, PK's step). Reads HA's
   `sensor.panchangam_tithis` every 10 min (`src/data/haTithi.js`). Suite 303/303 in the app image;
   throwaway copy on :3097 against live HA rendered `Tithi · தஶமீ` on 2026-12-03, nothing on other dates.
+
+- 2026-12-03 00:21 IST — **HA sensors live** (HOME_ASSISTANT.md Option 1a): new HA package
+  `~/homelab/homeassistant/packages/kitchen.yaml` (new file, no HA file edited; HA config uses
+  `packages: !include_dir_named`). check_config passed, HA restarted. `sensor.kitchen_menu` state
+  `Morning: Nothing planned`, attrs date_label/now_slot/special_day/morning/noon/night/
+  shopping_tomorrow; `sensor.kitchen_shopping_tomorrow` state `0` items. Dashboards are all
+  storage mode, so cards 1b/1c were handed to PK to paste (not yet confirmed); 1d reminder not added.
 
 ## In progress
 - 2026-12-02 23:00 IST — December 2026 deploy per OPERATIONS.md, run in full now (PK

@@ -100,6 +100,8 @@ automation:
           message: "{{ state_attr('sensor.kitchen_menu', 'shopping_tomorrow').text_ta }}"
 ```
 
+**On Predator, 2026-12-03 00:21 IST:** 1a went in as `~/homelab/homeassistant/packages/kitchen.yaml`, because HA there loads `packages: !include_dir_named packages`. HA merges a package's `rest:` list with the top-level `rest:` in `configuration.yaml`. `check_config` passed and HA was restarted. Both sensors report as expected. Every dashboard on this HA is UI-managed (storage mode; the Overview is auto-generated). 1b and 1c are pasted by hand: *Edit dashboard → Add card → Manual*. The existing **Kitchen** dashboard is the natural place for them. 1d was not added.
+
 ---
 
 ## Option 2 — The wall display inside a dashboard card
