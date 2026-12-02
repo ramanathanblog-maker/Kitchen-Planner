@@ -227,6 +227,8 @@ Daily at 3am, log appended so a failed run is visible without cron's own mail se
 ```
 Run the preflight with `sudo` (`sudo KITCHEN_DATA_DIR=./data ./scripts/backup-preflight.sh`). It checks the crontab of the user running it, so a run as `prakash` reports "no crontab entry" even though root's entry exists.
 
+**2026-12-02 23:11 IST — this cron needs a one-time ACL on Predator:** `sudo setfacl -m u:999:x /home/prakash`. `/home/prakash` is mode 750, so uid 999 has no right to pass through it. SQLite resolves each database's full path even when started from inside `kitchenplanner/`, so without the ACL the run stops with `unable to open database "./data/ps.db"`. The ACL grants traverse only, not list or read, and everyone else still sees 750. First run after the fix: `rp-`, `ps-` and `system-2026-12-02.db` written to `data/backups/`, owned by 999.
+
 ### Backup preflight — run this before trusting the cron
 
 `scripts/backup-preflight.sh` is a read-only check that the pieces above are actually in place: the `sqlite3` CLI is on `PATH`, the backup dir exists and is writable *by the user the cron job will run as*, at least one `*.db` file exists to back up, and a crontab entry referencing `backup.sh` exists and has a plausible field count (a cheap sanity check, not a full cron-syntax validator). It never installs, edits, or removes a crontab entry — only PK does that, per the Cron block above.
@@ -431,6 +433,8 @@ No database export/import step, no schema translation — the `.db` file *is* th
 **`/health` returns HTTP 503, `{"ok":false,"db":"error",...}`** — the DB connection itself is broken (e.g., the file is missing, corrupted, or the container's volume mount didn't land). Check `docker compose logs kitchen-planner` for the underlying SQLite error in `error`, and confirm the `./data` bind mount exists and is writable by the `kitchen` user the container runs as (Dockerfile creates it non-root — a host-side permission mismatch on `./data` after a fresh `git clone` is the most common cause).
 
 **A taxonomy edit doesn't show up after `node seed/load.js`** — check `node seed/verify.js --summary` for divergence first; if it reports `No divergence found.` but the app still looks stale, you're hitting the same "stale process" symptom above — the load script updated the DB file correctly, but the running server process (or an old container) never picked it up. Restart it.
+
+**`backup.sh` as uid 999 fails with `Error: unable to open database "./data/ps.db": unable to open database file`** (2026-12-02 23:11 IST, first backup after the December deploy). Cause: uid 999 couldn't traverse `/home/prakash` (mode 750). The file permissions were fine, but SQLite resolves the database's absolute path and hit EACCES on the home directory. Check with `getfacl -p /home/prakash | grep 999`. Fix: `sudo setfacl -m u:999:x /home/prakash` (traverse only). Don't fix it by running the backup as plain root: if root opens a database while the app is stopped, the new `-wal`/`-shm` files are owned by root and the app's next write fails.
 
 **A household member's manual taxonomy edit got overwritten by a reseed** — shouldn't happen: `seed/load.js` only touches `origin='seed'` rows, never `origin='user'`. If it did, that's a bug, not expected behavior — check the row's `origin` column and file it.
 

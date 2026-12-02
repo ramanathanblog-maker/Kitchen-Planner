@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-02 23:07 IST
+last_updated: 2026-12-02 23:11 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -24,6 +24,10 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   Claude runs the rest. Plan: docs/ROADMAP.md "December 2026 cutover".
 - 2026-12-02 23:07 IST — Copied the July Handover Report and Query note into docs/ (untracked, PK
   decision) so the Syncthing restart doesn't propagate them as deletions.
+- 2026-12-02 23:11 IST — First post-deploy backup done (rp/ps/system-2026-12-02.db, owned 999)
+  after the ACL fix below. Syncthing container restarted and now mounts the new docs/. Still to
+  confirm: the folder is resumed in the GUI, the root crontab line passes the preflight, step 7
+  phone click-through. Then: step 9 Home Assistant, and cleanup after a week.
 
 ## Deferred
 - 2026-12-02 23:00 IST — Real-data rehearsal on a side port (3011): skipped by PK; relying on
@@ -44,6 +48,10 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
 - 2026-12-02 23:00 IST — Backup cron as documented can't work as user prakash:
   `data/backups` is owned by uid 999 and the image has no `sqlite3` CLI, so neither the host
   cron line nor `docker compose exec … backup.sh` works. Fix agreed: root crontab added by PK.
+- 2026-12-02 23:11 IST — Backup as uid 999 failed: `unable to open database "./data/ps.db"`.
+  Cause: /home/prakash is 750 and SQLite resolves the absolute path. Repro: the setpriv backup
+  line in OPERATIONS.md, without the ACL. **Resolved 2026-12-02 23:11 IST** —
+  `sudo setfacl -m u:999:x /home/prakash` (PK); backup then succeeded.
 - (carried, 2026-12-01 19:54 IST) No backups scheduled; only `data/backups/kitchen-2026-07-18.db`.
 - (carried, 2026-12-01 19:54 IST) 6 tests failed at July HEAD from hardcoded past dates —
   re-check `npm test` on the new branch.
