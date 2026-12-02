@@ -35,6 +35,7 @@ const { renderSpecialDays } = require('./views/specialDays');
 const { renderKiosk } = require('./views/kiosk');
 const { todayStr, addDays, IST_OFFSET_MS } = require('./data/dates');
 const { getTodayData, getTodayDetail } = require('./data/today');
+const { todayTithi } = require('./data/haTithi');
 const { getWeekData } = require('./data/plan');
 const { getKnowledgeData } = require('./data/knowledge');
 const { getSpecialDaysData } = require('./data/specialDays');
@@ -74,6 +75,7 @@ function buildHouseholdRoutes(db) {
       editor: readEditorFromCookie(req),
       today,
       istMinutes: ist.getUTCHours() * 60 + ist.getUTCMinutes(),
+      tithi: todayTithi(today),
     }));
   });
   // Week: ?start= (any day; default today) shows that day + the next six,

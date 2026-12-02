@@ -92,7 +92,23 @@ function slotCardHtml({ date, slotKey, detail, isNow, planEditable, compact }) {
     <div class="row-actions">${actions}</div></section>`;
 }
 
-function renderToday(todayData, { editor = null, today, istMinutes = 12 * 60 } = {}) {
+// Today's tithi from HA's sensor.panchangam_tithis (src/data/haTithi.js):
+// "நவமீ" when one tithi holds at sunrise, noon and sunset; otherwise each
+// change with when it is in force, e.g. "நவமீ · தஶமீ by sunset".
+const TITHI_MOMENTS = [['sunrise', ''], ['noon', 'from noon'], ['sunset', 'by sunset']];
+function tithiHtml(t) {
+  if (!t) return '';
+  const parts = [];
+  let last = null;
+  for (const [key, label] of TITHI_MOMENTS) {
+    if (t[key] === last) continue;
+    last = t[key];
+    parts.push(`<span lang="ta">${escapeHtml(t[key])}</span>${parts.length && label ? ` <span class="muted">${label}</span>` : ''}`);
+  }
+  return `<div class="hello__tithi">Tithi · ${parts.join(' · ')}</div>`;
+}
+
+function renderToday(todayData, { editor = null, today, istMinutes = 12 * 60, tithi = null } = {}) {
   const { date, special_day: specialDay, slots } = todayData;
   const isToday = date === today;
   const planEditable = !(date < today && editor !== 'PK');
@@ -112,6 +128,7 @@ function renderToday(todayData, { editor = null, today, istMinutes = 12 * 60 } =
       <div class="hello__text">
         <div class="hello__hi">${isToday ? `${greeting(istMinutes)}${editor ? ', ' + escapeHtml(editor) : ''}` : `${dayLabel}${longDate(date).split(' · ')[0]}`}</div>
         <h1 class="hello__day" style="font-size:1.625rem;line-height:1.1">${escapeHtml(formatDateHuman(date).replace(/^(\w+) /, (m, wd) => ({ Sun: 'Sunday', Mon: 'Monday', Tue: 'Tuesday', Wed: 'Wednesday', Thu: 'Thursday', Fri: 'Friday', Sat: 'Saturday' }[wd] || wd) + ', '))}</h1>
+        ${isToday ? tithiHtml(tithi) : ''}
       </div>
       ${isToday ? '' : '<a class="pill-small" href="/">Today</a>'}
       <div class="day-nav">
@@ -274,4 +291,4 @@ function renderToday(todayData, { editor = null, today, istMinutes = 12 * 60 } =
   return pageShell({ title: isToday ? 'Today' : formatDateHuman(date), activeTab: 'today', bodyHtml: body, editor });
 }
 
-module.exports = { renderToday, nowSlot };
+module.exports = { renderToday, nowSlot, tithiHtml };

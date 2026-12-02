@@ -236,3 +236,13 @@ Open:
 - **Never skip an occurrence.** A tithi can fall between two days' check times; such an occurrence still gets the one day it covers most daylight. The waning/waxing half (for Sankatahara Chaturthi) is derived from the Pournami/Amavasai sequence, so it needs nothing from the feed beyond tithi names.
 - **Checked against the real feed** (five event descriptions pulled on Predator, kept as `test/fixtures/ha-panchangam-samples.json`). The first parser had guessed the format and missed Pournami (spelt பௌர்ணமாஸீ), Krithigai (க்ரு'த்திகா, ASCII apostrophe) and Sankatahara Chaturthi. Rewritten to the real `*label*—name►HH:MM ; name` fields; paksha, moonrise and the afternoon period come straight from the feed. Rules corrected in migration 017 (only where still at 016's defaults): Amavasai in the afternoon period (aparahna), Sankatahara Chaturthi at moonrise (on the samples, 26 Dec, not 27th).
 
+---
+
+## 2026-12-03 00:16 IST — Today's tithi on the Today page
+
+- **PK asked for today's tithi on Today, from `sensor.panchangam_tithis`.** That sensor gives the tithi at sunrise, noon and sunset of the civil day — the same three moments HA's Ekadashi/Sashti/Pradosham binary sensors (and this app's own rules for those days) use, so the page, the pooja speaker and the special-day labels agree.
+- **Not `sensor.pn_tithi_current`.** That one shows the tithi running *right now*, so after a tithi ends in the evening it already shows the next one (on 2026-12-02 it said தசமி from 23:00 while the day was நவமீ). It was not a bug in the sensor — a different question. This is the "disagreed on deploy day" noted under Special days above.
+- **The special-day sync stays on the calendar.** The sensor only describes today; matching still needs 60 days ahead. Only the display line uses the sensor.
+- **Never block a page on HA.** A 10-minute background refresh keeps the last good reading in memory, stamped with the IST date it was read; a reading from another date is never shown, so after midnight the line disappears for up to 10 min rather than showing yesterday's tithi. HA down / not configured / `unknown` → the line is absent; the page is unchanged.
+- **Feed spelling kept** (நவமீ, தஶமீ) — exactly what the sensor says, no second name map to drift from HA's.
+

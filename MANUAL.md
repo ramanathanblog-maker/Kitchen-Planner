@@ -27,6 +27,12 @@ The four tabs at the bottom: **Today**, **Week**, **Shopping**, **Kitchen**.
 One card per meal: **Morning** (rice meal), **Noon** (tiffin), **Night**. The
 meal that's coming up next is marked **Now**.
 
+Under the date, today's **tithi** from Home Assistant (e.g. *Tithi · நவமீ*). If
+the tithi changes during the day it shows both, e.g. *நவமீ · தஶமீ by sunset*.
+It's the same reading that decides Ekadasi, Sashti and Pradosham in Home
+Assistant. Shown on today only; if Home Assistant is unreachable the line is
+simply missing.
+
 - **Nothing planned?** Tap **Suggest a meal** — the planner fills the usual
   shape (gravy, rasam, kootu, kari in the morning; tiffin and chutney at noon)
   from what suits today. Or **Pick myself** to choose. Night varies too much
