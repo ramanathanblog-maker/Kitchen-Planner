@@ -22,23 +22,6 @@ Indian style, soft cream background, no text"*.
 | veg_031 | Kothavarangai | கொத்தவரங்காய் | cluster beans — a bunch of slim, flat, straight green guar pods (a plain prompt gave a pea pod) |
 | veg_032 | Manathakkali | மணத்தக்காளி | black nightshade — small green/black berries with leaves |
 | veg_034 | Peerkangai | பீர்க்கங்காய் | ridge gourd — long, ridged green gourd |
-| veg_037 | Araikeerai | அரைக்கீரை | amaranth leaves, a single bunch |
-| veg_038 | Murungakeerai | முருங்கைக்கீரை | moringa leaves, a single sprig |
-| veg_039 | Paalak Keerai | பாலக் கீரை | spinach, a single bunch |
-| veg_040 | Mulai Keerai | முளைக்கீரை | tender amaranth sprouts, a small bunch |
-| veg_041 | Pavarkkai | பாகற்காய் | bitter gourd |
-| veg_042 | Mushroom | மஷ்ரூம் | a few button mushrooms |
-| veg_044 | Baby Corn | பேபி கார்ன் | baby corn, a few cobs |
-| veg_048 | Corn | கார்ன் | dried corn cob / kernels (sweet corn veg_027 is done) |
-| veg_053 | Sweet Potato | சீனிக்கிழங்கு | sweet potato |
-| veg_055 | Capsicum | குடைமிளகாய் | green bell pepper |
-| veg_060 | Pirandai | பிரண்டை | adamant creeper — square, jointed green stems |
-| veg_071 | Maravallikizhangu | மரவள்ளிக்கிழங்கு | tapioca / cassava root |
-| veg_073 | Poosanikkai | பூசணிக்காய் | ash gourd (white-dusted green gourd) |
-| veg_075 | Thakkali | தக்காளி | tomato |
-| veg_076 | Kothamalli | கொத்தமல்லி | coriander leaves, a single bunch |
-| veg_077 | Pudhina | புதினா | mint, a single sprig |
-| veg_078 | Vellarikkai | வெள்ளரிக்காய் | cucumber |
 
 ## B. Dish styles → `family/` (every dish in the style uses it until it has its own)
 | File | Style | Tamil | What to draw |
