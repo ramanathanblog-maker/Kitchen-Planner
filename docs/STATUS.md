@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-02 23:00 IST
+last_updated: 2026-12-02 23:05 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -12,9 +12,15 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   `009_noon_chutney_fix.sql`, taxonomy 1.7, git_commit "unknown". Data: single `kitchen.db`.
 - 2026-12-02 23:00 IST — `kitchenplanner-new` cloned (2bced23, branch not yet merged to main).
 
+- 2026-12-02 23:05 IST — **Deployed.** Folders swapped (`kitchenplanner-new` → `kitchenplanner`, July kept
+  as `kitchenplanner-july`). `/health` on :3010 → `015_imports.sql`, taxonomy 1.8, git_commit
+  9375590. rp.db carries RP's July data (counts match backup); ps.db and system.db created.
+  `/`, `/api/display/today`, `/api/display/shopping` → 200. Backup: `~/kp-predeploy-2026-12-02`.
+
 ## In progress
 - 2026-12-02 23:00 IST — December 2026 deploy per OPERATIONS.md, run in full now (PK
-  decision). Root steps (backup copy, data copy, rp.db rename, root cron) are pasted by PK;
+  decision). [2026-12-02 23:05 IST: steps 1–6 done; left: step 7 phone click-through (PK), Syncthing
+  restart, root backup cron + preflight, step 9 Home Assistant, cleanup after a week.] Root steps (backup copy, data copy, rp.db rename, root cron) are pasted by PK;
   Claude runs the rest. Plan: docs/ROADMAP.md "December 2026 cutover".
 
 ## Deferred
@@ -32,6 +38,7 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   `KITCHEN_DB=/app/data/kitchen.db` env var (new code ignores it; opens rp/ps/system.db by
   path). Repro: `grep -A16 'kitchen-planner:' ~/homelab/docker-compose.yml`. Fix agreed:
   replace the block with this repo's snippet at cutover (dated .bak kept).
+  **Resolved 2026-12-02 23:05 IST** — block replaced; .bak `docker-compose.yml.bak-20261202-1733`.
 - 2026-12-02 23:00 IST — Backup cron as documented can't work as user prakash:
   `data/backups` is owned by uid 999 and the image has no `sqlite3` CLI, so neither the host
   cron line nor `docker compose exec … backup.sh` works. Fix agreed: root crontab added by PK.

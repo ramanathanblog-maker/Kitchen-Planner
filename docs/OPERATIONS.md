@@ -94,6 +94,13 @@ sudo rm -rf ~/homelab/kitchenplanner-july ~/kp-predeploy-<date>
 
 **Not part of this deploy:** the Cloudflare tunnel / Access (6c) stays off — LAN only, as decided. Nothing on Predator is exposed to the internet by this release.
 
+**Deploy log — 2026-12-02 23:05 IST (run on Predator; PK ran the sudo lines, Claude the rest).** Findings that correct the steps above:
+- *Compose did need an edit.* Predator's `~/homelab/docker-compose.yml` still had the July block, which had no `build.args` (so `GIT_COMMIT`/`BUILD_TIME` never reached the image and `/health` said `"unknown"`) and a dead `KITCHEN_DB=/app/data/kitchen.db` (the new `server.js` opens `rp.db`/`ps.db`/`system.db` by explicit path via `src/db/households.js` and ignores it). Replaced with this repo's `docker-compose.snippet.yml` block; the old file was kept as `docker-compose.yml.bak-20261202-1733`. For a **rollback**, restore that .bak too. The July code works either way, but the .bak is the exact July state.
+- *Step 3 ordering used:* clone into `kitchenplanner-new` → stop → backup → `sudo cp -a` data into the new folder → phase6a rename **inside `kitchenplanner-new/data`** → `mv` swap. The July folder's git tree was not clean (one modified and four untracked docs). It was left as-is by PK's decision; its untracked docs are superseded.
+- `docker compose stop` hit the 10 s timeout (exit 137). That was harmless here because the July WAL had not been written since 2026-07-18.
+- Result: `/health` → `015_imports.sql`, taxonomy `1.8`, `git_commit` `9375590` (2bced23 + two docs-only commits). RP row counts matched the July backup: plans 25, actual_meals 12, ingredient/dish-repeat/compat rules 3/2/1, knowledge_events 147. `special_day_dates` went 2 → 1 because `010_data_integrity.sql` deleted the blank-date Amavasai row on purpose (known bug from the 2026-12-01 handover).
+- *Syncthing:* the `syncthing` container bind-mounts `/home/prakash/homelab/kitchenplanner/docs` → `/sync/kitchenplanner-docs`. A bind mount is resolved when the container starts, so after the `mv` it keeps syncing `kitchenplanner-july/docs` until restarted. "Re-point" here means: create `docs/.stfolder` in the new folder, `docker compose restart syncthing`, then resume the folder in the GUI. The path in the GUI is unchanged.
+
 ---
 
 ## What lives in the data folder
@@ -213,6 +220,12 @@ Each `<name>.db` in the data dir is backed up to `data/backups/<name>-YYYY-MM-DD
 0 3 * * * cd ~/homelab/kitchenplanner && KITCHEN_DATA_DIR=./data ./scripts/backup.sh >> ./data/backups/backup.log 2>&1
 ```
 Daily at 3am, log appended so a failed run is visible without cron's own mail setup. If running against the Dockerized deployment, either run the cron job on the host against the bind-mounted `./data` directory directly (works fine — SQLite doesn't care whether the reader is inside or outside the container, only that it uses the backup API, not a raw file copy of a live db), or `docker compose exec kitchen-planner ./scripts/backup.sh`.
+
+**2026-12-02 23:05 IST: the cron line above cannot work as `prakash` on Predator.** `data/` and `data/backups/` are owned by uid 999 (the container's `kitchen` user), and the image has no `sqlite3` CLI, so `docker compose exec … backup.sh` fails as well. What runs on Predator instead is **root's** crontab (`sudo crontab -e`), which drops to uid 999 so the backup files and `backup.log` stay owned by the app user and a restore needs no `chown`:
+```
+0 3 * * * cd /home/prakash/homelab/kitchenplanner && setpriv --reuid=999 --regid=999 --clear-groups sh -c 'KITCHEN_DATA_DIR=./data ./scripts/backup.sh >> ./data/backups/backup.log 2>&1'
+```
+Run the preflight with `sudo` (`sudo KITCHEN_DATA_DIR=./data ./scripts/backup-preflight.sh`). It checks the crontab of the user running it, so a run as `prakash` reports "no crontab entry" even though root's entry exists.
 
 ### Backup preflight — run this before trusting the cron
 
