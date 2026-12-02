@@ -8,7 +8,7 @@ style, soft cream background, no text"*. Check each by eye; save as
 `veg/<id>.png` or `family/<id>.png`; delete the line here.
 
 ## Vegetables & greens (veg/)
-- veg_031 kothavarangai (cluster beans)
+- veg_031 kothavarangai (cluster beans — a bunch of slim, flat, straight green guar pods growing together; a plain prompt gave a pea pod)
 - veg_032 manathakkali (black nightshade berries with leaves)
 - veg_034 peerkangai (ridge gourd)
 - veg_036 vallarai keerai (Indian pennywort leaves, a single bunch)
