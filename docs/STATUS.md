@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-02 23:34 IST
+last_updated: 2026-12-02 23:44 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -41,6 +41,11 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   Special days page; 297 tests). **Waiting on PK:** create the HA token into `.env`, merge the
   snippet's `env_file` + `KITCHEN_HA_*` lines, pull + rebuild; and paste 3–4 real event
   descriptions (an Amavasai day among them) so the parser is checked against the real feed.
+  **2026-12-02 23:44 IST — done on Predator:** `.env` written (600, git/docker-ignored); compose merged
+  (.bak `docker-compose.yml.bak-20261202-1812`); pulled a75841d + rebuilt. `/health` →
+  `016_ha_special_days.sql`, git_commit a75841d. Logs: `[ha-sync] rp: 14 special dates (+14 −0)`,
+  same for ps. Real descriptions for 5 days saved to `/home/prakash/kp-ha-samples-2026-12-02.md`
+  (not in git) for the dev session.
 
 ## Deferred
 - 2026-12-02 23:00 IST — Real-data rehearsal on a side port (3011): skipped by PK; relying on
@@ -51,6 +56,13 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   being addressed by the in-progress item above (6a/6b only).
 
 ## Known bugs
+- 2026-12-02 23:44 IST — HA sync misses three kinds on the real feed (14 dates found: Amavasai, Ekadasi,
+  Pradosham, Sashti only). (1) **Pournami** — the feed's tithi is `பௌர்ணமாஸீ` (e.g. 2026-12-24,
+  2027-01-22), which is not in the rule's names. (2) **Krithigai** — the feed's nakshatra is `க்ரு'த்திகா`
+  with an ASCII apostrophe (2026-12-22, 2027-01-18), but the rule has `க்ருத்திகா`. (3) **Sankatahara
+  Chaturthi** — `சதுர்தீ` is in the names, but the paksha line is `க்ரு'ஷ்ணபக்ஷம்` (same apostrophe),
+  and on 2026-12-26/27 Chaturthi runs 20:05→17:13, so it holds at neither sunset. Repro: list
+  `special_day_dates` in rp.db after a sync. Samples: `/home/prakash/kp-ha-samples-2026-12-02.md`.
 - 2026-12-02 23:00 IST — OPERATIONS.md step "compose needs no edit" is wrong for Predator:
   the live `~/homelab/docker-compose.yml` block is the July one — no `GIT_COMMIT`/`BUILD_TIME`
   build args (so `/health` git_commit stays "unknown" and step 6 can't pass) and a dead
