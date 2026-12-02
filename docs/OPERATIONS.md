@@ -475,6 +475,8 @@ Added 2026-12-02. The planner fills **Special days** (Kitchen → Special days) 
 
 **Troubleshooting:** *"refused the token (401)"*: the token is wrong or revoked (or the HA user can't read calendars). *"has no calendar"*: check `KITCHEN_HA_CALENDAR` against HA → Developer tools → States. *"no tithi line the planner can read"*: the feed's description format changed; compare one event's description with `parseDay` in `src/data/haSync.js`. *"did not answer in 15 s"*: HA down, or the container can't reach `192.168.78.187:8123`. Test with `docker compose exec kitchen-planner node -e "fetch('http://192.168.78.187:8123/api/').then(r=>console.log(r.status))"`; it should print 401.
 
+
+**Predator, 2026-12-02 23:44 IST:** set up as above. The `.env` was written as `prakash`, mode 600: Compose reads it on the host, so the container user never needs to read the file. Compose was v5.4.0, so `required: false` works. Old compose saved as `docker-compose.yml.bak-20261202-1812`. First boot: `[ha-sync] rp: 14 special dates (+14 −0)` and the same for `ps`. The feed has **one all-day event per day** (summary `DD-Month-YYYY (காஞ்சீ)`), and the tithi, paksha and nakshatra lines carry ASCII `'` inside words (`க்ரு'ஷ்ணபக்ஷம்`, `க்ரு'த்திகா`). See Known bugs in STATUS.md for what that currently misses.
 ---
 
 ## Docs sync (Syncthing) collision risk
