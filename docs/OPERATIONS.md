@@ -23,7 +23,7 @@ This is the single ops runbook (CLAUDE.md A4: exactly one OPERATIONS.md, updated
 
 ## December 2026 deploy (from the July image)
 
-Predator still runs the July build (pre-Phase-6: one `data/kitchen.db`, no backups). This takes it to the redesign in one sitting. Every step is PK's to run; nothing here has been applied by Claude. Allow 20 minutes. The compose block (`docker-compose.snippet.yml`) is **unchanged** — same port 3010, same `./kitchenplanner/data` volume, no new environment variables — so `~/homelab/docker-compose.yml` needs no edit if the July block is already merged.
+Predator still runs the July build (pre-Phase-6: one `data/kitchen.db`, no backups). This takes it to the redesign in one sitting. Every step is PK's to run; nothing here has been applied by Claude. Allow 20 minutes. **The shared compose block needs replacing** (corrected after the 2026-12-02 deploy, see the deploy log below): the July block on Predator has no `build.args` (so `/health` can't report `git_commit`) and a dead `KITCHEN_DB` variable. Swap it for this repo's `docker-compose.snippet.yml` block, keeping a dated `.bak`. Port 3010 and the `./kitchenplanner/data` volume are the same.
 
 1. **Check the starting point.**
    ```
@@ -68,11 +68,7 @@ Predator still runs the July build (pre-Phase-6: one `data/kitchen.db`, no backu
    ```
    Expect `ok:true`, `migration:"015_imports.sql"`, `taxonomy_version:"1.8"`, and `git_commit` equal to step 3's hash. Then `ls kitchenplanner/data` should show `rp.db`, `ps.db`, `system.db`.
 7. **Click through on a phone** (LAN, `http://192.168.78.x:3010`): pick PK; Today shows the three meal cards; open Morning → *Suggest a meal* fills it; Week shows the strip; Shopping lists tomorrow; Kitchen shows *For PK*; switch household to PS and see an empty but working Today. Then pick RP and PS on their own phones once (the name is remembered per phone).
-8. **Backups** — install the cron from "Backup / restore" below and run the preflight:
-   ```
-   KITCHEN_DATA_DIR=./kitchenplanner/data ./kitchenplanner/scripts/backup.sh
-   KITCHEN_DATA_DIR=./kitchenplanner/data ./kitchenplanner/scripts/backup-preflight.sh
-   ```
+8. **Backups** — the one-time ACL, root's cron line and the preflight, exactly as in "Backup / restore" below (as `prakash` the backup can't work: `data/` belongs to uid 999).
 9. **Home Assistant** — add the REST sensor and card from `docs/HOME_ASSISTANT.md`.
 10. **Optional, PK:** import PS's archive (Kitchen → For PK → Import past meals, switched to PS's household), then look at Rules from history.
 
@@ -129,7 +125,7 @@ node src/db/migrate.js     # applies any unapplied migrations, safe to re-run
 node seed/load.js          # loads/updates seed-origin taxonomy rows, safe to re-run
 node server.js              # listens on $KITCHEN_PORT (default 3010)
 ```
-Stop with Ctrl-C, or `kill` the process — there's no separate stop script; the process holds the SQLite WAL files and shuts down cleanly on SIGTERM/SIGINT.
+Stop with Ctrl-C, or `kill` the process — there's no separate stop script. Since 2026-12-02 (after the deploy's `docker compose stop` timed out at 10 s and was killed, exit 137) `server.js` handles SIGTERM/SIGINT: it stops taking requests, closes every database (SQLite checkpoints its WAL) and exits, normally within ~2 s; it gives up after 8 s or on a second signal.
 
 **Docker (production, on Predator):**
 ```
@@ -214,14 +210,9 @@ Each `<name>.db` in the data dir is backed up to `data/backups/<name>-YYYY-MM-DD
 
 **Requires the `sqlite3` CLI** to be installed on the host (or inside the container, if run via `docker compose exec`). It is not bundled in the app's own `node_modules` — `apt-get install sqlite3` on Predator if it's not already present.
 
-**Cron (PK's manual step — not installed by this script or by Claude):**
-```
-# crontab -e, as the user that owns ~/homelab/kitchenplanner/data
-0 3 * * * cd ~/homelab/kitchenplanner && KITCHEN_DATA_DIR=./data ./scripts/backup.sh >> ./data/backups/backup.log 2>&1
-```
-Daily at 3am, log appended so a failed run is visible without cron's own mail setup. If running against the Dockerized deployment, either run the cron job on the host against the bind-mounted `./data` directory directly (works fine — SQLite doesn't care whether the reader is inside or outside the container, only that it uses the backup API, not a raw file copy of a live db), or `docker compose exec kitchen-planner ./scripts/backup.sh`.
+**Cron (PK's manual step — not installed by this script or by Claude).** Daily at 3 am, log appended so a failed run is visible without cron mail. The plain-user line this section used to show (`crontab -e` as the data owner, or `docker compose exec`) does **not** work on Predator — see below; what follows is what runs there.
 
-**2026-12-02 23:05 IST: the cron line above cannot work as `prakash` on Predator.** `data/` and `data/backups/` are owned by uid 999 (the container's `kitchen` user), and the image has no `sqlite3` CLI, so `docker compose exec … backup.sh` fails as well. What runs on Predator instead is **root's** crontab (`sudo crontab -e`), which drops to uid 999 so the backup files and `backup.log` stay owned by the app user and a restore needs no `chown`:
+**2026-12-02 23:05 IST: a cron as `prakash` cannot work on Predator.** `data/` and `data/backups/` are owned by uid 999 (the container's `kitchen` user), and the image has no `sqlite3` CLI, so `docker compose exec … backup.sh` fails as well. What runs on Predator instead is **root's** crontab (`sudo crontab -e`), which drops to uid 999 so the backup files and `backup.log` stay owned by the app user and a restore needs no `chown`:
 ```
 0 3 * * * cd /home/prakash/homelab/kitchenplanner && setpriv --reuid=999 --regid=999 --clear-groups sh -c 'KITCHEN_DATA_DIR=./data ./scripts/backup.sh >> ./data/backups/backup.log 2>&1'
 ```

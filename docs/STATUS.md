@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-02 23:14 IST
+last_updated: 2026-12-02 23:18 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -31,6 +31,12 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
 - 2026-12-02 23:14 IST — `claude/jolly-euler-4hnvx9` fast-forwarded into `main` (PK). The live checkout
   stays on the branch name; it's the same commit as `main`.
 
+- 2026-12-02 23:18 IST — `docker compose stop` exit 137 (deploy log): server.js had no SIGTERM handler, so
+  every stop/restart/rebuild waited 10 s and SIGKILLed the app. Fixed on the branch (graceful
+  close of server + DBs, ~2 s in dev). **Needs on Predator:** pull, then
+  `docker compose up -d --build kitchen-planner`; `docker compose stop` should then exit 0.
+  Also corrected in OPERATIONS.md: "compose needs no edit", the old plain-user cron line.
+
 ## Deferred
 - 2026-12-02 23:00 IST — Real-data rehearsal on a side port (3011): skipped by PK; relying on
   the dev-container rehearsal recorded in OPERATIONS.md plus the step-2 backup + rollback.
@@ -55,7 +61,11 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   line in OPERATIONS.md, without the ACL. **Resolved 2026-12-02 23:11 IST** —
   `sudo setfacl -m u:999:x /home/prakash` (PK); backup then succeeded.
 - (carried, 2026-12-01 19:54 IST) No backups scheduled; only `data/backups/kitchen-2026-07-18.db`.
+  **Resolved 2026-12-02 23:11 IST** — root cron + ACL; first backup written (see above).
 - (carried, 2026-12-01 19:54 IST) 6 tests failed at July HEAD from hardcoded past dates —
-  re-check `npm test` on the new branch.
+  re-check `npm test` on the new branch. **Resolved** — test dates moved to 2099 / today in the
+  redesign; `npm test` 288/288 on the branch.
 - (carried, 2026-12-01 19:54 IST) Live DB has a `special_day_dates` row with date='' (Amavasai)
-  — re-check on rp.db after cutover.
+  — re-check on rp.db after cutover. **Resolved 2026-12-02 23:05 IST** — `010_data_integrity.sql`
+  deleted it on first boot (`special_day_dates` 2 → 1, deploy log). Re-add that Amavasai date
+  in Special days if it was meant to be real.
