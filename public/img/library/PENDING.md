@@ -9,7 +9,6 @@ style, soft cream background, no text"*. Check each by eye; save as
 
 ## Vegetables & greens (veg/)
 - veg_016 seppankizhangu (taro root, colocasia)
-- veg_017 vendaikkai (okra, lady's finger)
 - veg_018 cauliflower
 - veg_019 karunaikkizhangu (karunai yam, a small wild yam)
 - veg_020 kovakkai (ivy gourd, tindora)
