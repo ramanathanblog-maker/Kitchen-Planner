@@ -9,6 +9,8 @@ are done (veg_001–veg_021, veg_027, veg_030).
 text. Name each file exactly as below (any of .png/.jpg/.webp); the app
 picks it up on the next start.
 
+Ready-to-paste prompts, one per picture: `PROMPTS.md` (this folder).
+
 Prompt template that worked: *"Watercolour botanical illustration of
 <name> (<English>), a single vegetable, soft cream background, no text"*;
 styles: *"Watercolour illustration of <dish> (<description>), served South
