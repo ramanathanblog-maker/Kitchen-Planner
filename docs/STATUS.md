@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-02 23:50 IST
+last_updated: 2026-12-03 00:16 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -16,6 +16,10 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   as `kitchenplanner-july`). `/health` on :3010 → `015_imports.sql`, taxonomy 1.8, git_commit
   9375590. rp.db carries RP's July data (counts match backup); ps.db and system.db created.
   `/`, `/api/display/today`, `/api/display/shopping` → 200. Backup: `~/kp-predeploy-2026-12-02`.
+- 2026-12-03 00:16 IST — **Today shows today's tithi** (code + tests, committed; NOT yet deployed —
+  needs `docker compose up -d --build kitchen-planner`, PK's step). Reads HA's
+  `sensor.panchangam_tithis` every 10 min (`src/data/haTithi.js`). Suite 303/303 in the app image;
+  throwaway copy on :3097 against live HA rendered `Tithi · தஶமீ` on 2026-12-03, nothing on other dates.
 
 ## In progress
 - 2026-12-02 23:00 IST — December 2026 deploy per OPERATIONS.md, run in full now (PK

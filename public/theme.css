@@ -958,6 +958,7 @@ body.kiosk { padding-bottom: var(--s-10); }
 .hello__text { flex: 1; min-width: 0; }
 .hello__hi { font-size: 13px; color: var(--ink-2); font-weight: 600; }
 .hello__day { font-family: var(--font-display); font-size: 1.625rem; line-height: 1.1; letter-spacing: -0.015em; font-variation-settings: "opsz" 72; }
+.hello__tithi { margin-top: 4px; font-size: 14px; color: var(--ink-2); }
 
 /* Slot cards */
 .card { background: var(--card); border-radius: var(--r-card); padding: var(--s-5); box-shadow: var(--lift-1), var(--inner); margin-bottom: 14px; }

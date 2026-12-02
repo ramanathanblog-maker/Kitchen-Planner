@@ -1,6 +1,6 @@
 # ROADMAP — kitchenplanner
 
-last_updated: 2026-12-02 23:14 IST
+last_updated: 2026-12-03 00:16 IST
 
 Product backlog and deferred design models stay in `docs/ROADMAP_V2.md` (its "2026-12
 redesign — status" section lists what the redesign shipped and what's still open). This file
@@ -29,6 +29,8 @@ Follows OPERATIONS.md v2.0 "December 2026 deploy", with these decisions:
   `main` b2958f5 → branch tip, no merge commit. Future clones and rollbacks use `main`.
 - Home Assistant sensor/card (runbook step 9, `docs/HOME_ASSISTANT.md`).
 - Optional: import PS's archive (runbook step 10).
+- 2026-12-03 00:16 IST — Deploy the Today tithi line (PK: `docker compose up -d --build kitchen-planner`),
+  then check `/` shows *Tithi · …* under the date.
 
 ## Deferred / needs decision
 - Cloudflare Access (6c) — off by decision.
