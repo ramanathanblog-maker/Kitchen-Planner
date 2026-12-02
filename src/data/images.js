@@ -15,13 +15,18 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const LIBRARY_DIR = path.join(__dirname, '..', '..', 'public', 'img', 'library');
+// Tests point this at an empty temp folder so they never write into (or
+// delete from) the real bundled library. Production never sets it.
+function libraryDir() {
+  return process.env.KITCHEN_IMAGE_LIBRARY_DIR || LIBRARY_DIR;
+}
 const EXTENSIONS = ['.webp', '.jpg', '.jpeg', '.png'];
 
 let library = null;
 function loadLibrary() {
   const map = new Map();
   for (const kind of ['veg', 'dish', 'family']) {
-    const dir = path.join(LIBRARY_DIR, kind);
+    const dir = path.join(libraryDir(), kind);
     if (!fs.existsSync(dir)) continue;
     for (const file of fs.readdirSync(dir)) {
       const ext = path.extname(file).toLowerCase();

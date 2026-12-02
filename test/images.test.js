@@ -2,9 +2,17 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
+const os = require('node:os');
 const path = require('node:path');
+
+// A throwaway library: this file plants and deletes images, which must never
+// touch the real public/img/library (it once deleted the real carrot picture).
+const LIBRARY_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-library-'));
+process.env.KITCHEN_IMAGE_LIBRARY_DIR = LIBRARY_DIR;
+test.after(() => fs.rmSync(LIBRARY_DIR, { recursive: true, force: true }));
+
 const { startServer } = require('./support/server');
-const { withImages, reloadLibrary, LIBRARY_DIR } = require('../src/data/images');
+const { withImages, reloadLibrary } = require('../src/data/images');
 const { sniff } = require('../src/routes/photos');
 
 // Smallest valid JPEG header bytes are enough for the sniffer; the browser
@@ -25,18 +33,15 @@ test('resolver order: own photo → library dish → library family → main veg
     const carrot = ctx.db.prepare("SELECT external_id FROM ingredients WHERE name_en = 'Carrot'").get().external_id;
     const img = () => withImages(ctx.db, [{ id: kari.id }], 'dish')[0].image;
     reloadLibrary();
-    const before = img();
+    assert.equal(img(), null, 'empty library, no photo: no image');
     put(`veg/${carrot}.webp`); reloadLibrary();
-    // The library may already hold a real carrot illustration (png) — either
-    // file is the main vegetable's picture.
-    assert.ok(img().startsWith(`/img/library/veg/${carrot}.`), 'falls back to the main vegetable');
+    assert.equal(img(), `/img/library/veg/${carrot}.webp`, 'falls back to the main vegetable');
     put(`family/${kari.fam}.jpg`); reloadLibrary();
     assert.equal(img(), `/img/library/family/${kari.fam}.jpg`, 'style photo beats the vegetable');
     put(`dish/${kari.external_id}.jpg`); reloadLibrary();
     assert.equal(img(), `/img/library/dish/${kari.external_id}.jpg`, 'the dish\'s own library photo beats its style');
     ctx.db.prepare("UPDATE dish_items SET photo = 'dish-1-abcdefabcdef.jpg' WHERE id = ?").run(kari.id);
     assert.equal(img(), '/photos/dish-1-abcdefabcdef.jpg', 'the household\'s own photo wins');
-    assert.ok(before === null || typeof before === 'string');
   } finally {
     for (const f of made) fs.rmSync(f, { force: true });
     reloadLibrary();
