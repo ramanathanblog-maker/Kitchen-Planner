@@ -12,8 +12,9 @@
 - `dish/`, `family/` — watercolour dish illustrations, same process (PK chose
   illustrations over stock photos when Pexels stopped issuing API keys).
 
-Files are named by the taxonomy's stable external ids (`veg_001.png`,
-`fam_004_001.png`, …) so they work in every household and survive reseeds. To
-add or replace one, drop a file with the right id here (webp/jpg/png) and
-restart the app. A household's own photo (taken in the app) always wins over
+Files are named by the taxonomy's stable external ids (`veg_001.webp`,
+`fam_004_001.webp`, …) so they work in every household and survive reseeds. To
+add or replace one, drop a file with the right id here and restart the
+app. Library images are kept as WebP only (512 × 512; the first 23 Canva ones
+are 200 × 200, converted from PNG 2026-12-02); the app also accepts jpg/png. A household's own photo (taken in the app) always wins over
 these.

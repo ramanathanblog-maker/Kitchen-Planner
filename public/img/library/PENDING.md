@@ -1,10 +1,10 @@
 # Pictures still needed (PK generating these himself, 2026-12-02)
 
-Canva generation by Claude stopped at PK's request. 23 vegetable pictures
-are done (veg_001–veg_021, veg_027, veg_030).
+Canva generation by Claude stopped at PK's request. All 44 vegetables and
+greens are done; dish styles (B) and the optional ingredients (C) remain.
 
 **Format:** square, 512 × 512 px (shown at 56–64 px, sharp on phones up to
-3×), PNG, JPG or WebP. Watercolour on a soft cream background (about
+3×), any format — Claude converts to 512 × 512 WebP. Watercolour on a soft cream background (about
 `#FDFCF1`, like the existing ones), subject centred with a little margin, no
 text. Name each file exactly as below (any of .png/.jpg/.webp); the app
 picks it up on the next start.
@@ -16,12 +16,7 @@ Prompt template that worked: *"Watercolour botanical illustration of
 styles: *"Watercolour illustration of <dish> (<description>), served South
 Indian style, soft cream background, no text"*.
 
-## A. Vegetables & greens → `veg/` (most visible: pairing grid, kitchen picker)
-| File | Name | Tamil | What to draw |
-|---|---|---|---|
-| veg_031 | Kothavarangai | கொத்தவரங்காய் | cluster beans — a bunch of slim, flat, straight green guar pods (a plain prompt gave a pea pod) |
-| veg_032 | Manathakkali | மணத்தக்காளி | black nightshade — small green/black berries with leaves |
-| veg_034 | Peerkangai | பீர்க்கங்காய் | ridge gourd — long, ridged green gourd |
+## A. Vegetables & greens — all 44 done (2026-12-02)
 
 ## B. Dish styles → `family/` (every dish in the style uses it until it has its own)
 | File | Style | Tamil | What to draw |

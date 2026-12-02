@@ -1,7 +1,7 @@
 # Picture prompts — one per image (for Gemini)
 
 Paste one block at a time. Save each result with the **file name** shown
-(`.png`, `.jpg` or `.webp`), in `veg/` or `family/` as marked. Check before
+(any extension), in `veg/` or `family/` as marked. Check before
 saving: right vegetable/dish, nothing extra, no text.
 
 **Required output for every picture**
@@ -11,7 +11,8 @@ saving: right vegetable/dish, nothing extra, no text.
 - One subject, centred, about **70 %** of the frame, even margin.
 - Watercolour look, natural colours, **no text / labels / watermark /
   border / hands / people**.
-- File under ~300 KB if possible (PNG or WebP).
+- Any format and size Gemini gives is fine: Claude cleans the corner mark,
+  scales to 512 × 512 and stores WebP only.
 
 If Gemini adds text or a frame anyway, add "Absolutely no writing of any
 kind." and regenerate.
