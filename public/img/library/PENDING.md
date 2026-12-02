@@ -1,8 +1,7 @@
-# Pictures still needed (PK generating these himself, 2026-12-02)
+# Pictures — status and how to add more
 
-Canva generation by Claude stopped at PK's request. All 44 vegetables and
-greens and all 38 dish styles are done; only the optional ingredients (C)
-remain.
+Canva generation by Claude stopped at PK's request. Everything is done: all 76 ingredients and all 38 dish styles have a
+picture. New ones (a new vegetable or style) follow the same steps.
 
 **Format:** square, 512 × 512 px (shown at 56–64 px, sharp on phones up to
 3×), any format — Claude converts to 512 × 512 WebP. Watercolour on a soft cream background (about
@@ -21,20 +20,7 @@ Indian style, soft cream background, no text"*.
 
 ## B. Dish styles — all 38 done (2026-12-02, PK via Gemini)
 
-## C. Other ingredients → `veg/` (optional, lower priority)
-These show in the full kitchen picker and ingredient lists; with no picture
-they get a Tamil-letter tile, which is fine.
-
-veg_023 Groundnut · veg_024 Black Channa · veg_025 White Channa · veg_026
-Payaru · veg_028 Red Kidney Beans · veg_029 Double Beans · veg_033 Onion ·
-veg_035 Kollu · veg_043 Paneer · veg_045 Soya Chunks · veg_046 Green Peas ·
-veg_047 Pachapayaru · veg_049 Dates · veg_050 Nuts · veg_051 Fruits ·
-veg_054 Egg · veg_056 Poondu (garlic) · veg_057 Karuveppillai (curry leaves)
-· veg_058 Milagu (pepper) · veg_059 Mango (raw) · veg_061 Marundhu Masala ·
-veg_062 Puli (tamarind) · veg_063 Inji (ginger) · veg_064 Jeeragam (cumin) ·
-veg_065 Kandanthippili · veg_066 Veppampoo (neem flower) · veg_067
-Pineapple · veg_068 Paruppu (toor dal) · veg_069 Ulundhu (urad dal) ·
-veg_070 Arisi (rice) · veg_072 Thengai (coconut) · veg_074 Lemon
+## C. Other ingredients — all 32 done (2026-12-02, PK via Gemini)
 
 ## Getting them in
 Send them in the chat (any names — say which is which, or name them as

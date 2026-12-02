@@ -6,7 +6,8 @@
   background, no text"*. Each image was checked by eye against the vegetable it
   names; wrong ones were regenerated (e.g. murungakkai needed "long, thin,
   ridged pods").
-- From 2026-12-02, PK generates the rest with Google Gemini, one prompt per
+- From 2026-12-02, PK generated the rest (21 vegetables, 32 other
+  ingredients) with Google Gemini, one prompt per
   picture (`PROMPTS.md`); Claude checks each, removes Gemini's corner
   sparkle mark, scales to 512 × 512 and saves as WebP (e.g. `veg_036.webp`).
 - `family/` — all 38 dish-style illustrations by PK with Google Gemini
