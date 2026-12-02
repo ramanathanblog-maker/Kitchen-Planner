@@ -9,8 +9,12 @@
 - From 2026-12-02, PK generates the rest with Google Gemini, one prompt per
   picture (`PROMPTS.md`); Claude checks each, removes Gemini's corner
   sparkle mark, scales to 512 × 512 and saves as WebP (e.g. `veg_036.webp`).
-- `dish/`, `family/` — watercolour dish illustrations, same process (PK chose
-  illustrations over stock photos when Pexels stopped issuing API keys).
+- `family/` — all 38 dish-style illustrations by PK with Google Gemini
+  (2026-12-02, one prompt each from `PROMPTS.md`, delivered as a zip);
+  checked by eye, corner mark removed, 512 px WebP. PK chose illustrations
+  over stock photos when Pexels stopped issuing API keys.
+- `dish/` — empty: every dish uses its style's picture unless the household
+  adds its own photo.
 
 Files are named by the taxonomy's stable external ids (`veg_001.webp`,
 `fam_004_001.webp`, …) so they work in every household and survive reseeds. To
