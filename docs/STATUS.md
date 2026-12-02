@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-02 23:11 IST
+last_updated: 2026-12-02 23:14 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -28,6 +28,8 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   after the ACL fix below. Syncthing container restarted and now mounts the new docs/. Still to
   confirm: the folder is resumed in the GUI, the root crontab line passes the preflight, step 7
   phone click-through. Then: step 9 Home Assistant, and cleanup after a week.
+- 2026-12-02 23:14 IST — `claude/jolly-euler-4hnvx9` fast-forwarded into `main` (PK). The live checkout
+  stays on the branch name; it's the same commit as `main`.
 
 ## Deferred
 - 2026-12-02 23:00 IST — Real-data rehearsal on a side port (3011): skipped by PK; relying on
