@@ -12,7 +12,7 @@ Follows OPERATIONS.md v2.0 "December 2026 deploy", with these decisions:
   folder kept as `kitchenplanner-july` for one-command rollback.
 - "New version" = the December redeploy of branch `claude/jolly-euler-4hnvx9`, not a rewrite.
 - Fresh clone of the existing remote (not a new repo).
-- July `kitchen.db` carried over and renamed `rp.db` (runbook default: July data = RP's household — PK to confirm before step 4).
+- July `kitchen.db` carried over and renamed `rp.db` (PK confirmed 2026-12-02 23:01 IST: July data is RP's household).
 - Port stays 3010; no side-by-side test port (rehearsal skipped).
 - Stack and scope unchanged from the branch.
 - Run the full runbook now. PK pastes the sudo steps; Claude does the rest.
