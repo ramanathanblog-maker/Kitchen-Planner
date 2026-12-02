@@ -14,7 +14,18 @@ const { migrate } = require('../src/db/migrate');
 
 const JSON_PATH = path.join(__dirname, 'taxonomy-comprehensive.json');
 
-function loadJson(jsonPath = JSON_PATH) {
+// Step 7 (2026-12): the in-app dish-list editor saves PK's edited taxonomy to
+// the data folder (data/taxonomy-comprehensive.json), which then wins over the
+// copy baked into the image — so an edit survives redeploys. With no such
+// file, the repo's seed/ copy is used, exactly as before.
+function currentJsonPath() {
+  if (process.env.KITCHEN_TAXONOMY_JSON) return process.env.KITCHEN_TAXONOMY_JSON;
+  const { dataDir } = require('../src/db/households');
+  const override = path.join(dataDir(), 'taxonomy-comprehensive.json');
+  return fs.existsSync(override) ? override : JSON_PATH;
+}
+
+function loadJson(jsonPath = currentJsonPath()) {
   const raw = fs.readFileSync(jsonPath, 'utf8');
   const sha256 = crypto.createHash('sha256').update(raw).digest('hex');
   return { data: JSON.parse(raw), sha256, raw };
@@ -403,7 +414,7 @@ function seedInterviewRules(db) {
   }
 }
 
-function seed(db, jsonPath = JSON_PATH) {
+function seed(db, jsonPath = currentJsonPath()) {
   migrate(db);
   const { data, sha256 } = loadJson(jsonPath);
 
@@ -440,4 +451,4 @@ if (require.main === module) {
   db.close();
 }
 
-module.exports = { seed, loadJson, titleCase, clearStaleSeedRows, collectCurrentExternalIds, applyIngredientMerges, StaleSeedRowReferencedError };
+module.exports = { seed, loadJson, currentJsonPath, JSON_PATH, titleCase, clearStaleSeedRows, collectCurrentExternalIds, applyIngredientMerges, StaleSeedRowReferencedError };

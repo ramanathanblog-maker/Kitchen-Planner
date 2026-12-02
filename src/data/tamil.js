@@ -276,4 +276,4 @@ function suggestTamil(db, text) {
   return toTamil(text, lexiconFor(db));
 }
 
-module.exports = { suggestTamil, toTamil, buildLexicon, transliterateWord, phoneticKey };
+module.exports = { suggestTamil, toTamil, buildLexicon, transliterateWord, phoneticKey, withinOneEdit };

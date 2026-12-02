@@ -47,6 +47,8 @@ const { kidsRouter } = require('./routes/kids');
 const { getShoppingData, shareText } = require('./data/shopping');
 const { nowSlotFor } = require('./data/ha');
 const { photoPageRouter, photoApiRouter } = require('./routes/photos');
+const { pageRouter: historyPageRouter, importApiRouter, miningApiRouter } = require('./routes/history');
+const { dishListPageRouter, dishListApiRouter } = require('./routes/dishList');
 
 // Builds the full route tree for one household's db -- everything that used to
 // live directly in createApp before Phase 6b, unchanged, just parameterized on
@@ -100,6 +102,8 @@ function buildHouseholdRoutes(db) {
   router.use('/plan', wizardPageRouter(db));
   // "What goes with what" — vegetable ↔ dish-style pairing (PK 2026-12).
   router.use('/kitchen/pairs', pairsPageRouter(db));
+  // Step 7 (PK only): Import past meals, Rules from history.
+  router.use('/kitchen', historyPageRouter(db));
 
   // HTML error page for every page route above (Today/Plan/Shopping/Knowledge/
   // Special Days/the wizard) — must be mounted after them and before any /api
@@ -133,6 +137,8 @@ function buildHouseholdRoutes(db) {
   api.use('/pairings', pairsApiRouter(db));
   api.use('/kids', kidsRouter(db));
   api.use('/photos', photoApiRouter(db));
+  api.use('/import', importApiRouter(db));
+  api.use('/mining', miningApiRouter(db));
   // Automatic Tamil suggestion for a typed romanised name (PK 2026-12).
   api.get('/tamil', (req, res) => {
     res.json(suggestTamil(db, String(req.query.text || '').slice(0, 120)));
@@ -152,6 +158,8 @@ function buildHouseholdRoutes(db) {
 function createApp(dbByHousehold, systemDb, opts = {}) {
   const app = express();
   app.use(express.static(path.join(__dirname, '..', 'public')));
+  // An archive or the whole dish list is bigger than express's 100 kB default.
+  app.use(['/api/import', '/api/dish-list'], express.json({ limit: '5mb' }));
   app.use(express.json());
 
   // Phase 6c: Cloudflare Access identity path, alongside (not instead of) the
@@ -237,6 +245,13 @@ function createApp(dbByHousehold, systemDb, opts = {}) {
   // required (spec Phase 3 §3). Must not go through editorMiddleware or
   // household routing.
   app.use('/api/display', displayRouter(kioskDb));
+
+  // Step 7 (PK only): the dish-list editor spans both households, so it sits
+  // here with every household's db rather than inside one household's routes.
+  app.use('/kitchen/dish-list', dishListPageRouter());
+  app.use('/kitchen/dish-list', pageErrorHandler);
+  app.use('/api/dish-list', dishListApiRouter(dbByHousehold));
+  app.use('/api/dish-list', errorHandler);
 
   const routesByHousehold = {};
   for (const key of HOUSEHOLDS) {

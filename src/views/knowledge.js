@@ -1,4 +1,5 @@
 const { pageShell, jsonForAttr, escapeHtml, dishName, ICONS } = require('./layout');
+const { formatDateHuman } = require('../data/dates');
 
 // Kitchen (step 6, PK design review 2026-12: "v1 admin" — quiet lists, forms
 // tucked away). An index of what the planner knows, in plain language; each
@@ -119,6 +120,12 @@ function renderKnowledge(data, { editor = null, tab = '' } = {}) {
         ${indexRow('events', 'Recent changes', lastEvent ? escapeHtml(lastEvent.summary) : 'Nothing yet')}
         ${indexRow('needs_input', 'Needs your input', data.placeholders.length ? `${data.placeholders.length} dish${data.placeholders.length === 1 ? '' : 'es'} still waiting for details` : 'Nothing waiting')}
       </div>
+      ${editor === 'PK' ? `<p class="eyebrow" style="margin:var(--s-8) 0 var(--s-2)">For PK</p>
+      <div class="list">
+        ${indexRow('', 'Import past meals', data.history && data.history.meals ? `${data.history.meals} meals on record since ${escapeHtml(formatDateHuman(data.history.first))}` : 'Bring in what was cooked before the app', '/kitchen/import')}
+        ${indexRow('', 'Rules from history', 'Patterns in what was eaten, to add one at a time', '/kitchen/learn')}
+        ${indexRow('', 'Dish list', `Version ${escapeHtml(String(data.taxonomyVersion || ''))} · the dishes both households start from`, '/kitchen/dish-list')}
+      </div>` : ''}
     </section>
 
     <section x-show="tab === 'ingredient'" x-cloak>

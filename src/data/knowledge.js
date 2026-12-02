@@ -54,7 +54,10 @@ function getKnowledgeData(db) {
     )
     .get() || null;
   const styleCount = db.prepare("SELECT COUNT(*) c FROM dish_families f WHERE NOT EXISTS (SELECT 1 FROM dish_families c WHERE c.parent_id = f.id)").get().c;
-  return { ingredients, families, items, ingredientRules, repeatRules, events, placeholders, kidsSkipped, kidsFavourites, nextSpecial, styleCount };
+  const history = db.prepare('SELECT COUNT(*) AS meals, MIN(date) AS first FROM actual_meals').get();
+  const tv = db.prepare("SELECT value FROM settings WHERE key = 'taxonomy_version'").get();
+  const taxonomyVersion = tv ? tv.value : null;
+  return { ingredients, families, items, ingredientRules, repeatRules, events, placeholders, kidsSkipped, kidsFavourites, nextSpecial, styleCount, history, taxonomyVersion };
 }
 
 module.exports = { getKnowledgeData };
