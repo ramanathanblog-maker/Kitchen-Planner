@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-02 23:05 IST
+last_updated: 2026-12-02 23:07 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -21,6 +21,8 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
 - 2026-12-02 23:00 IST — December 2026 deploy per OPERATIONS.md, run in full now (PK
   decision). [2026-12-02 23:05 IST: steps 1–6 done; left: step 7 phone click-through (PK), Syncthing
   restart, root backup cron + preflight, step 9 Home Assistant, cleanup after a week.] Root steps (backup copy, data copy, rp.db rename, root cron) are pasted by PK;
+- 2026-12-02 23:07 IST — Copied the July Handover Report and Query note into docs/ (untracked, PK
+  decision) so the Syncthing restart doesn't propagate them as deletions.
   Claude runs the rest. Plan: docs/ROADMAP.md "December 2026 cutover".
 
 ## Deferred
