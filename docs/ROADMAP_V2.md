@@ -128,3 +128,11 @@ Findings from `docs/AUDIT_2026-07-18.md` that Phases R1-R3 deliberately did not 
 
 - **Shopping leftover-checkbox relabeling (audit UX #12)** — the checkbox next to a shopping-list ingredient (`src/views/shopping.js`) universally reads as "got it / bought it" to anyone who's used a shopping-list app, but it actually toggles `ingredients.leftover_flag` — a global, sticky flag that stays set until manually unchecked, quietly excluding that ingredient from every future shopping list until someone remembers to undo it. Needs a copy/label fix at minimum ("use up leftovers first," not a bare checkbox) and arguably a rethink of whether a single sticky household-wide flag is the right model at all versus something scoped to a specific shopping trip.
   **v1 hook:** no hook — new work (UI relabeling, and possibly a data-model rethink, of `ingredients.leftover_flag`, added in migration 004 for Phase 3's shopping-list feature; not one of the four v1 forward-compat hooks — the **Live inventory** deferred model above is the closest related concept, but `leftover_flag` was never designed as that hook and shouldn't be conflated with it).
+
+---
+
+## 2026-12 redesign — status
+
+Shipped on branch `claude/jolly-euler-4hnvx9` (not yet deployed; runbook: OPERATIONS.md "December 2026 deploy"): one-tap planning with Friday auto-draft, Today/Week/Shopping redesign, kids swap, kitchen picker, What goes with what, automatic Tamil names, Home Assistant feed, photos + watercolour illustrations, archive import, rules from history, in-app dish list. The "Pairing memory and household repertoire" item above is partly covered by Rules from history (morning→noon, repeat gaps, never-together).
+
+Still open: about 21 vegetable and ~35 dish-style illustrations (`public/img/library/PENDING.md`, generated a couple at a time); stock photos (Pexels key issuance was paused); Cloudflare Access (6c) stays undeployed by decision.

@@ -1,10 +1,12 @@
 # Kitchen Knowledge Planner — Operations Runbook
 
-v1.0 — 2026-07-18
+v2.0 — 2026-12-02 (the redesign: migrations 010–015, photos, in-app dish list, December deploy runbook). v1.0 — 2026-07-18.
 
 This is the single ops runbook (CLAUDE.md A4: exactly one OPERATIONS.md, updated in place, never forked). Audience: PK, operating this as a homelab service on Predator.
 
 ## Contents
+- **December 2026 deploy (from the July image)** — start here
+- What lives in the data folder
 - Start / stop
 - Migrate
 - Deploy / build stamp
@@ -16,6 +18,79 @@ This is the single ops runbook (CLAUDE.md A4: exactly one OPERATIONS.md, updated
 - Predator deployment
 - Docs sync (Syncthing) collision risk
 - §Smoke-Test (Phase 4, unchanged)
+
+---
+
+## December 2026 deploy (from the July image)
+
+Predator still runs the July build (pre-Phase-6: one `data/kitchen.db`, no backups). This takes it to the redesign in one sitting. Every step is PK's to run; nothing here has been applied by Claude. Allow 20 minutes. The compose block (`docker-compose.snippet.yml`) is **unchanged** — same port 3010, same `./kitchenplanner/data` volume, no new environment variables — so `~/homelab/docker-compose.yml` needs no edit if the July block is already merged.
+
+1. **Check the starting point.**
+   ```
+   cd ~/homelab
+   curl -s localhost:3010/health          # expect migration 0xx from July, taxonomy_version 1.x
+   ls -la kitchenplanner/data             # expect kitchen.db (+ -wal/-shm)
+   which sqlite3 || sudo apt-get install -y sqlite3
+   ```
+2. **Stop and back up.** The container must be stopped for the rename in step 3.
+   ```
+   docker compose stop kitchen-planner
+   mkdir -p ~/kp-predeploy-$(date +%F)
+   cp -a kitchenplanner/data ~/kp-predeploy-$(date +%F)/
+   ```
+   (A plain copy is safe here only because the app is stopped.) Keep this folder until the app has run for a week.
+3. **Phase 6a rename** — `kitchen.db` becomes RP's household, `rp.db`. PS's `ps.db` and `system.db` are created and seeded on first start.
+   ```
+   KITCHEN_DATA_DIR=./kitchenplanner/data sh kitchenplanner/scripts/phase6a-migrate-data.sh   # type yes
+   ```
+   If the July data actually belongs to PS rather than RP, rename to `ps.db` by hand instead and say so in the deploy log.
+4. **Get the code.** On Predator's checkout, fetch and check out the release branch/commit (merge `claude/jolly-euler-4hnvx9` into the main branch first if that's how you deploy), then confirm:
+   ```
+   git -C kitchenplanner log --oneline -1
+   ```
+5. **Build and start**, with the build stamp:
+   ```
+   export GIT_COMMIT=$(git -C kitchenplanner rev-parse --short HEAD)
+   export BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+   docker compose up -d --build kitchen-planner
+   docker compose logs --tail 30 kitchen-planner    # expect "listening on :3010", no StaleSeedRowReferencedError
+   ```
+6. **Verify it's the new process**, not a stale one:
+   ```
+   curl -s localhost:3010/health
+   ```
+   Expect `ok:true`, `migration:"015_imports.sql"`, `taxonomy_version:"1.8"`, and `git_commit` equal to step 4's hash. Then `ls kitchenplanner/data` should show `rp.db`, `ps.db`, `system.db`.
+7. **Click through on a phone** (LAN, `http://192.168.78.x:3010`): pick PK; Today shows the three meal cards; open Morning → *Suggest a meal* fills it; Week shows the strip; Shopping lists tomorrow; Kitchen shows *For PK*; switch household to PS and see an empty but working Today. Then pick RP and PS on their own phones once (the name is remembered per phone).
+8. **Backups** — install the cron from "Backup / restore" below and run the preflight:
+   ```
+   KITCHEN_DATA_DIR=./kitchenplanner/data ./kitchenplanner/scripts/backup.sh
+   KITCHEN_DATA_DIR=./kitchenplanner/data ./kitchenplanner/scripts/backup-preflight.sh
+   ```
+9. **Home Assistant** — add the REST sensor and card from `docs/HOME_ASSISTANT.md`.
+10. **Optional, PK:** import PS's archive (Kitchen → For PK → Import past meals, switched to PS's household), then look at Rules from history.
+
+**Rehearsed 2026-12-02 (in the dev container, not on Predator):** a database built by the July code (`f2e3f4b`, taxonomy 1.7) with a plan *and* an eaten meal for every one of its 199 dishes plus 78 PK rules, renamed to `rp.db` as in step 3, then started with this release: boot clean, `/health` → `015_imports.sql` / `1.8`; all 199 plans and 199 meals kept; the merged tomato/cucumber entries gone, their rules folded into Thakkali/Vellarikkai (76 rules); `ps.db` created empty. Real July data may differ, so step 2's copy still matters.
+
+**Roll back** (if step 5–7 fails and can't be fixed on the spot): `docker compose stop kitchen-planner`, restore the step-2 copy over `kitchenplanner/data` (`rm -rf kitchenplanner/data && cp -a ~/kp-predeploy-<date>/data kitchenplanner/`), check out the July commit, `docker compose up -d --build kitchen-planner`. Migrations are forward-only, so rolling the *code* back without restoring the *data* copy is not supported.
+
+**Not part of this deploy:** the Cloudflare tunnel / Access (6c) stays off — LAN only, as decided. Nothing on Predator is exposed to the internet by this release.
+
+---
+
+## What lives in the data folder
+
+`~/homelab/kitchenplanner/data` (mounted at `/app/data`) holds everything the household has entered; the image holds none of it.
+
+| Path | What | Written by |
+|---|---|---|
+| `rp.db`, `ps.db` | one SQLite database per household (plans, meals eaten, rules, history, imports, shopping ticks) | the app |
+| `system.db` | Cloudflare Access user mapping (unused until 6c) | the app |
+| `photos/rp/`, `photos/ps/` | "Use my own photo" uploads (≤ 1200 px JPEGs) | the app |
+| `taxonomy-comprehensive.json` | PK's edited dish list — only if saved from Kitchen → Dish list | the app |
+| `taxonomy-comprehensive.previous.json` | the edited list before the latest save / restore | the app |
+| `backups/` | `scripts/backup.sh` output | cron |
+
+Bundled illustrations (`public/img/library/`) ship in the image, not here.
 
 ---
 
@@ -37,7 +112,7 @@ docker compose restart kitchen-planner    # restart
 docker compose stop kitchen-planner       # stop, keeps the container
 docker compose logs -f kitchen-planner    # tail logs
 ```
-The container runs `migrate()` on every boot (`server.js` calls it before `app.listen`), so a restart after a code update that includes new migration files applies them automatically. Seeding is **not** automatic — run it manually after a taxonomy JSON change (see below).
+The container migrates **and seeds** every household database on every boot (`server.js` calls `seed()`, which calls `migrate()` first, for `rp.db` and `ps.db`, then migrates `system.db`), so a restart after a code update applies new migrations and any taxonomy change automatically. The seed is an upsert of seed-origin rows only and is safe to repeat; if it would have to drop a retired dish that's still referenced, it stops with `StaleSeedRowReferencedError` and the container won't start — see the taxonomy procedure below. The weekly auto-draft (Fridays 19:00 IST, settings key `auto_draft`) runs inside the same process; there is no separate cron for it.
 
 ---
 
@@ -76,7 +151,11 @@ To confirm a deploy actually replaced the running process, compare `git_commit` 
 
 ## Seed / taxonomy-update procedure
 
-The taxonomy (ingredients, dish families, dish items) is authored as JSON, never edited directly in the DB. The **only** input `seed/load.js` reads is `seed/taxonomy-comprehensive.json` — prose docs are never consulted by the loader (CLAUDE.md A1).
+The taxonomy (ingredients, dish families, dish items) is authored as JSON, never edited directly in the DB. The loader reads exactly one file: `data/taxonomy-comprehensive.json` if it exists, otherwise `seed/taxonomy-comprehensive.json` from the image (`seed/load.js` `currentJsonPath()`; `KITCHEN_TAXONOMY_JSON` overrides both, for tests). Prose docs are never consulted by the loader (CLAUDE.md A1).
+
+**Preferred since 2026-12: in the app.** Kitchen → For PK → **Dish list** (PK only). *Check* runs the real loader against in-memory copies of both household databases and reports every change and any blocker (e.g. `StaleSeedRowReferencedError` for a retired dish still in a plan) without writing anything. *Save* refuses if the file changed since it was opened (sha check), writes `data/taxonomy-comprehensive.json` atomically, keeps the prior edited copy as `data/taxonomy-comprehensive.previous.json`, and reseeds both households in the running process — no restart needed. *Go back to the app's copy* deletes the data-folder file (after checking the built-in one loads) and reseeds. Because the edited file lives in the data volume, it survives image rebuilds and is covered by `scripts/backup.sh`. **Note:** while a data-folder copy exists, a newer `seed/` JSON shipped in a later image is *ignored* — compare `/health`'s `taxonomy_version` with the repo's after a deploy, and either fold the edits into the repo copy and use *Go back to the app's copy*, or keep editing in the app.
+
+**By hand (repo copy), as before:**
 
 1. **Edit the canonical JSON** — the source of truth lives outside this repo in the taxonomy design docs' companion working copy; make your edits there first (family/item additions, ingredient changes, rule tweaks), bump the top-level `"version"` field.
 2. **Copy it into `seed/`** — overwrite `seed/taxonomy-comprehensive.json` with the edited file.
@@ -98,7 +177,7 @@ The taxonomy (ingredients, dish families, dish items) is authored as JSON, never
 
 ### Backup
 
-`scripts/backup.sh` backs up every `*.db` file in the data directory (not hard-coded to `kitchen.db` — Phase 6 splits this into `rp.db`/`ps.db`/`system.db`, see `docs/ROADMAP_V2.md`, and this script doesn't need to change when that lands).
+`scripts/backup.sh` backs up every `*.db` file (plus, since 2026-12, `photos/` as `photos-DATE.tar.gz` and an edited dish list as `taxonomy-DATE.json`, same 14-copy retention) in the data directory (not hard-coded to `kitchen.db` — Phase 6 splits this into `rp.db`/`ps.db`/`system.db`, see `docs/ROADMAP_V2.md`, and this script doesn't need to change when that lands).
 
 ```
 KITCHEN_DATA_DIR=./data ./scripts/backup.sh
@@ -127,14 +206,20 @@ Exits `0` if every check passes, `1` otherwise, so it's usable as a cron precond
 
 ### Restore
 
+Since Phase 6 the databases are `rp.db`, `ps.db` and `system.db` (the July-era `kitchen.db` drill below predates that; the steps are the same per file). Restore only the household that needs it:
 ```
-# stop the app first so nothing writes to kitchen.db while you swap it in
-docker compose stop kitchen-planner        # or: kill the local node process
-cp data/backups/kitchen-<date>.db data/kitchen.db
-rm -f data/kitchen.db-wal data/kitchen.db-shm   # stale WAL/SHM from the old db, if present
-docker compose start kitchen-planner       # or: node server.js
-curl localhost:3010/health                 # confirm db:"ready" and a sane migration/taxonomy_version
+cd ~/homelab
+docker compose stop kitchen-planner        # nothing may write while you swap
+cp kitchenplanner/data/backups/rp-<date>.db kitchenplanner/data/rp.db
+rm -f kitchenplanner/data/rp.db-wal kitchenplanner/data/rp.db-shm   # stale WAL/SHM
+# photos, if needed (restores both households' photos):
+#   tar -xzf kitchenplanner/data/backups/photos-<date>.tar.gz -C kitchenplanner/data
+# edited dish list, if needed:
+#   cp kitchenplanner/data/backups/taxonomy-<date>.json kitchenplanner/data/taxonomy-comprehensive.json
+docker compose start kitchen-planner
+curl -s localhost:3010/health              # db:"ready", migration 015_imports.sql
 ```
+A restored file copied in as root may not be writable by the container's `kitchen` user (uid 999); if `/health` is fine but saves fail, `sudo chown 999:999 kitchenplanner/data/*.db`.
 
 ### Restore drill — actually executed, 2026-07-18
 
