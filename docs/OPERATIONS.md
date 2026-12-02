@@ -32,22 +32,29 @@ Predator still runs the July build (pre-Phase-6: one `data/kitchen.db`, no backu
    ls -la kitchenplanner/data             # expect kitchen.db (+ -wal/-shm)
    which sqlite3 || sudo apt-get install -y sqlite3
    ```
-2. **Stop and back up.** The container must be stopped for the rename in step 3.
+2. **Stop and back up.** The container must stay stopped until step 5.
    ```
    docker compose stop kitchen-planner
    mkdir -p ~/kp-predeploy-$(date +%F)
-   cp -a kitchenplanner/data ~/kp-predeploy-$(date +%F)/
+   sudo cp -a kitchenplanner/data ~/kp-predeploy-$(date +%F)/
    ```
-   (A plain copy is safe here only because the app is stopped.) Keep this folder until the app has run for a week.
-3. **Phase 6a rename** — `kitchen.db` becomes RP's household, `rp.db`. PS's `ps.db` and `system.db` are created and seeded on first start.
+   (A plain copy is safe here only because the app is stopped; `sudo cp -a` keeps the files owned by the container's `kitchen` user, uid 999.) Keep this folder until the app has run for a week.
+3. **Fresh code folder, old one kept** (PK 2026-12-02). The new code goes into a clean clone; the July folder is renamed, not deleted, so it stays a one-command way back.
    ```
-   KITCHEN_DATA_DIR=./kitchenplanner/data sh kitchenplanner/scripts/phase6a-migrate-data.sh   # type yes
+   git -C kitchenplanner status --short      # must be empty — commit or copy out anything listed first
+   git clone -b claude/jolly-euler-4hnvx9 "$(git -C kitchenplanner remote get-url origin)" kitchenplanner-new   # same remote + login as today's checkout
+   sudo cp -a kitchenplanner/data kitchenplanner-new/data
+   mv kitchenplanner kitchenplanner-july && mv kitchenplanner-new kitchenplanner
+   git -C kitchenplanner log --oneline -1    # the release commit
+   ```
+   The compose block builds from `./kitchenplanner`, so after the swap nothing in `docker-compose.yml` changes. *Copy*, not move, the data: `kitchenplanner-july/data` stays exactly as July left it. (If the branch has been merged into `main` by then, clone `main` instead.)
+
+   **Syncthing:** `docs/` is a Syncthing folder (see "Docs sync" below). **Pause that folder in Syncthing before the `mv`**, then re-point it at `~/homelab/kitchenplanner/docs` and resume. The fresh clone has no `.stfolder` marker, and a running Syncthing may otherwise treat the old docs as deleted.
+4. **Phase 6a rename**, in the new folder — `kitchen.db` becomes RP's household, `rp.db`. PS's `ps.db` and `system.db` are created and seeded on first start.
+   ```
+   sudo KITCHEN_DATA_DIR=./kitchenplanner/data sh kitchenplanner/scripts/phase6a-migrate-data.sh   # type yes
    ```
    If the July data actually belongs to PS rather than RP, rename to `ps.db` by hand instead and say so in the deploy log.
-4. **Get the code.** On Predator's checkout, fetch and check out the release branch/commit (merge `claude/jolly-euler-4hnvx9` into the main branch first if that's how you deploy), then confirm:
-   ```
-   git -C kitchenplanner log --oneline -1
-   ```
 5. **Build and start**, with the build stamp:
    ```
    export GIT_COMMIT=$(git -C kitchenplanner rev-parse --short HEAD)
@@ -59,7 +66,7 @@ Predator still runs the July build (pre-Phase-6: one `data/kitchen.db`, no backu
    ```
    curl -s localhost:3010/health
    ```
-   Expect `ok:true`, `migration:"015_imports.sql"`, `taxonomy_version:"1.8"`, and `git_commit` equal to step 4's hash. Then `ls kitchenplanner/data` should show `rp.db`, `ps.db`, `system.db`.
+   Expect `ok:true`, `migration:"015_imports.sql"`, `taxonomy_version:"1.8"`, and `git_commit` equal to step 3's hash. Then `ls kitchenplanner/data` should show `rp.db`, `ps.db`, `system.db`.
 7. **Click through on a phone** (LAN, `http://192.168.78.x:3010`): pick PK; Today shows the three meal cards; open Morning → *Suggest a meal* fills it; Week shows the strip; Shopping lists tomorrow; Kitchen shows *For PK*; switch household to PS and see an empty but working Today. Then pick RP and PS on their own phones once (the name is remembered per phone).
 8. **Backups** — install the cron from "Backup / restore" below and run the preflight:
    ```
@@ -69,9 +76,21 @@ Predator still runs the July build (pre-Phase-6: one `data/kitchen.db`, no backu
 9. **Home Assistant** — add the REST sensor and card from `docs/HOME_ASSISTANT.md`.
 10. **Optional, PK:** import PS's archive (Kitchen → For PK → Import past meals, switched to PS's household), then look at Rules from history.
 
-**Rehearsed 2026-12-02 (in the dev container, not on Predator):** a database built by the July code (`f2e3f4b`, taxonomy 1.7) with a plan *and* an eaten meal for every one of its 199 dishes plus 78 PK rules, renamed to `rp.db` as in step 3, then started with this release: boot clean, `/health` → `015_imports.sql` / `1.8`; all 199 plans and 199 meals kept; the merged tomato/cucumber entries gone, their rules folded into Thakkali/Vellarikkai (76 rules); `ps.db` created empty. Real July data may differ, so step 2's copy still matters.
+**Rehearsed 2026-12-02 (in the dev container, not on Predator):** a database built by the July code (`f2e3f4b`, taxonomy 1.7) with a plan *and* an eaten meal for every one of its 199 dishes plus 78 PK rules, renamed to `rp.db` as in step 4, then started with this release: boot clean, `/health` → `015_imports.sql` / `1.8`; all 199 plans and 199 meals kept; the merged tomato/cucumber entries gone, their rules folded into Thakkali/Vellarikkai (76 rules); `ps.db` created empty. Real July data may differ, so step 2's copy still matters.
 
-**Roll back** (if step 5–7 fails and can't be fixed on the spot): `docker compose stop kitchen-planner`, restore the step-2 copy over `kitchenplanner/data` (`rm -rf kitchenplanner/data && cp -a ~/kp-predeploy-<date>/data kitchenplanner/`), check out the July commit, `docker compose up -d --build kitchen-planner`. Migrations are forward-only, so rolling the *code* back without restoring the *data* copy is not supported.
+**Roll back** (if steps 5–7 fail and can't be fixed on the spot): swap the folders back — the July folder still has its own untouched code *and* data.
+```
+docker compose stop kitchen-planner
+mv kitchenplanner kitchenplanner-failed && mv kitchenplanner-july kitchenplanner
+docker compose up -d --build kitchen-planner
+curl -s localhost:3010/health            # the July migration/taxonomy again
+```
+(Re-point Syncthing back too.) If the July folder is already gone, restore from the step-2 copy instead (`sudo cp -a ~/kp-predeploy-<date>/data kitchenplanner/` over a July checkout). Migrations are forward-only, so running the July *code* on the *new* data is not supported — always roll code and data back together.
+
+**Clean up — after a week of normal use** and at least one nightly backup run from the new folder (`ls kitchenplanner/data/backups`):
+```
+sudo rm -rf ~/homelab/kitchenplanner-july ~/kp-predeploy-<date>
+```
 
 **Not part of this deploy:** the Cloudflare tunnel / Access (6c) stays off — LAN only, as decided. Nothing on Predator is exposed to the internet by this release.
 
