@@ -102,8 +102,13 @@ aisle. Today is never included (assume it's already in the kitchen).
 - **Things we avoid** — the same rules as a list, with a reason and strength.
 - **How often dishes repeat** — "at least N days apart" per dish.
 - **What kids skip** — what the kids swapped out, and what they ask for.
-- **Special days** — e.g. Amavasai: no onion, no garlic. Add the dates; the
-  planner keeps onion/garlic dishes off those days and says why.
+- **Special days** — Amavasai, Ekadasi, Pradosham, Pournami, Sashti, Krithigai
+  and Sankatahara Chaturthi come in by themselves from Home Assistant's
+  panchangam (marked *from Home Assistant*). On **Amavasai** the planner keeps
+  onion and garlic dishes off the menu and says why; the others just show as a
+  label on Today and Week. Tap a kind of day to change that (e.g. make another
+  day no-onion too). You can still add a date by hand, and removing one that
+  came from Home Assistant keeps it removed.
 - **Recent changes** — everything anyone changed, with **Undo**. Undo never
   erases the record; it adds a new entry putting things back.
 - **Needs your input** — dishes still waiting for details.

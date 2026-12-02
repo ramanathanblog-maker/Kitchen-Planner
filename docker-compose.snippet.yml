@@ -23,8 +23,18 @@
       - "${KITCHEN_PORT:-3010}:3010"
     volumes:
       - ./kitchenplanner/data:/app/data
+    # Secrets only (KITCHEN_HA_TOKEN): ~/homelab/kitchenplanner/.env, chmod 600,
+    # git- and docker-ignored. `required: false` (Compose ≥ 2.24) lets the app
+    # start without it — Special days sync then stays off.
+    env_file:
+      - path: ./kitchenplanner/.env
+        required: false
     environment:
       - NODE_ENV=production
+      # Special days from Home Assistant (2026-12): HA runs on Predator with
+      # host networking; the container reaches it on the LAN address.
+      - KITCHEN_HA_URL=http://192.168.78.187:8123
+      - KITCHEN_HA_CALENDAR=calendar.tmilll_kamakoti_drik_panchangam
       # Phase 6a: server.js now opens one DB per household (data/rp.db,
       # data/ps.db) plus data/system.db, all resolved under the volume mount
       # above via src/db/households.js — no KITCHEN_DB override needed

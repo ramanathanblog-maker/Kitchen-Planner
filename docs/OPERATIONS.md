@@ -16,6 +16,7 @@ This is the single ops runbook (CLAUDE.md A4: exactly one OPERATIONS.md, updated
 - Folder-copy migration to another host
 - Troubleshooting
 - Predator deployment
+- Special days from Home Assistant
 - Docs sync (Syncthing) collision risk
 - §Smoke-Test (Phase 4, unchanged)
 
@@ -451,6 +452,28 @@ curl localhost:3010/health
 **Home Assistant dashboard:** see `docs/HOME_ASSISTANT.md` (2026-12) — a RESTful sensor on `/api/display/ha` with a Markdown card (recommended), or the compact display `…/display?compact=1&theme=dark` in a Webpage card (LAN/http only).
 
 **Kiosk display:** `http://<predator-LAN-IP>:3010/display` is the full-page, auto-refreshing kiosk view (same underlying data as the Homepage widgets, rendered as a standalone page) — point the dashboard monitor's browser at this URL directly rather than embedding it, if a full-screen view is preferred over the Homepage widget tiles.
+
+---
+
+## Special days from Home Assistant
+
+Added 2026-12-02. The planner fills **Special days** (Kitchen → Special days) from HA's panchangam calendar, so nobody types Amavasai dates by hand. Read-only towards HA.
+
+- **Source:** `calendar.tmilll_kamakoti_drik_panchangam` (HA's Google Calendar integration), with one all-day event per day; its description lists each tithi/nakshatra with end times. The `binary_sensor.*_today` and `sensor.pn_*` templates are *not* used: they only describe today, and the planner needs dates ahead (Friday's auto-draft plans the next week).
+- **What it does:** every 6 h, at boot, and on PK's **Sync now**, it calls `GET /api/calendars/<calendar>?start=…&end=…` for yesterday → +60 days, and works out which tithi runs at sunrise, noon and sunset (noon is midway between the sunrise and sunset in the description). Each kind of day has a rule (`special_day_types.ha_rule`, migration 016). If a tithi slips between two days' check times, the day it covers most daylight is used, so no occurrence is ever skipped.
+- **Kinds (PK 2026-12-02):** **Amavasai** = no onion, no garlic (amavasya at noon). Labels only: Pournami (sunset), Ekadasi (sunrise), Pradosham (trayodashi at sunset), Sashti (noon), Krithigai (nakshatra at sunrise), Sankatahara Chaturthi (chaturthi at sunset, waning half). Each is editable on the Special days page: onion/garlic on or off, and which time of day counts.
+- **Only its own dates:** rows it adds have `special_day_dates.source = 'ha'`; hand-typed dates (`manual`) are never touched. Removing an HA date in the app stops it coming back (`settings.ha_suppressed`). If HA is down or refuses the token, the existing dates stay and the page shows the error; the last result is in `settings.ha_sync` per household.
+
+**Setup on Predator (PK):**
+1. In HA: Profile → Security → **Long-lived access tokens** → create "Kitchen Planner" (under a non-admin HA user if HA allows it to read calendars; otherwise your own).
+2. Put it **only** in `~/homelab/kitchenplanner/.env` (git- and docker-ignored, never in the compose file or these docs):
+   ```bash
+   printf 'KITCHEN_HA_TOKEN=%s\n' 'PASTE_TOKEN_HERE' > ~/homelab/kitchenplanner/.env && chmod 600 ~/homelab/kitchenplanner/.env
+   ```
+3. Merge the `env_file:` and the two `KITCHEN_HA_*` lines from `docker-compose.snippet.yml` into the shared compose block (`env_file` with `required: false` needs Compose ≥ 2.24 — check `docker compose version`; on older Compose use a plain `env_file: [./kitchenplanner/.env]` and make sure the file exists).
+4. Rebuild: `docker compose up -d --build kitchen-planner`, then `docker compose logs --tail 20 kitchen-planner` should show `[ha-sync] rp: N special dates (+N −0)`. Kitchen → Special days shows "Synced just now" and dates marked *from Home Assistant*.
+
+**Troubleshooting:** *"refused the token (401)"*: the token is wrong or revoked (or the HA user can't read calendars). *"has no calendar"*: check `KITCHEN_HA_CALENDAR` against HA → Developer tools → States. *"no tithi line the planner can read"*: the feed's description format changed; compare one event's description with `parseDay` in `src/data/haSync.js`. *"did not answer in 15 s"*: HA down, or the container can't reach `192.168.78.187:8123`. Test with `docker compose exec kitchen-planner node -e "fetch('http://192.168.78.187:8123/api/').then(r=>console.log(r.status))"`; it should print 401.
 
 ---
 

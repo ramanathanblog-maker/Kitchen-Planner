@@ -4,6 +4,7 @@ const { seed } = require('./seed/load');
 const { HOUSEHOLDS, householdDbPath, systemDbPath } = require('./src/db/households');
 const { createApp } = require('./src/app');
 const { startAutoDraft } = require('./src/jobs/autoDraft');
+const { startHaSync } = require('./src/data/haSync');
 
 const PORT = process.env.KITCHEN_PORT || 3010;
 
@@ -29,6 +30,8 @@ if (require.main === module) {
   });
   // Weekly auto-draft (settings `auto_draft`, default Fri 19:00 IST).
   const draftTimer = startAutoDraft(dbByHousehold);
+  // Special days from Home Assistant (no-op until KITCHEN_HA_URL/TOKEN are set).
+  const haTimer = startHaSync(dbByHousehold);
 
   // Clean stop (2026-12-02 deploy log: `docker compose stop` hit its 10 s
   // timeout and SIGKILLed the app — Node as PID 1 has no default SIGTERM
@@ -40,6 +43,7 @@ if (require.main === module) {
     stopping = true;
     console.log(`${signal}: shutting down`);
     clearInterval(draftTimer);
+    clearInterval(haTimer);
     setTimeout(() => process.exit(1), 8000).unref();
     server.close(() => {
       for (const db of [...Object.values(dbByHousehold), systemDb]) {

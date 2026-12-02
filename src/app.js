@@ -49,6 +49,8 @@ const { nowSlotFor } = require('./data/ha');
 const { photoPageRouter, photoApiRouter } = require('./routes/photos');
 const { pageRouter: historyPageRouter, importApiRouter, miningApiRouter } = require('./routes/history');
 const { dishListPageRouter, dishListApiRouter } = require('./routes/dishList');
+const { syncAll } = require('./data/haSync');
+const { resolveEditor } = require('./routes/editor');
 
 // Builds the full route tree for one household's db -- everything that used to
 // live directly in createApp before Phase 6b, unchanged, just parameterized on
@@ -252,6 +254,15 @@ function createApp(dbByHousehold, systemDb, opts = {}) {
   app.use('/kitchen/dish-list', pageErrorHandler);
   app.use('/api/dish-list', dishListApiRouter(dbByHousehold));
   app.use('/api/dish-list', errorHandler);
+
+  // Special days from Home Assistant: "Sync now" (PK only). Same sync the
+  // background job runs every 6 h, for every household.
+  app.post('/api/ha-sync', async (req, res, next) => {
+    try {
+      if (resolveEditor(req) !== 'PK') return res.status(403).json({ error: 'Only PK can do this.' });
+      res.json(await syncAll(dbByHousehold, opts.haFetch ? { fetchImpl: opts.haFetch } : {}));
+    } catch (err) { next(err); }
+  });
 
   const routesByHousehold = {};
   for (const key of HOUSEHOLDS) {

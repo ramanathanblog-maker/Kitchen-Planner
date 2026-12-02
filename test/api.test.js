@@ -666,13 +666,13 @@ test('GET /api/display/today surfaces the special-day note when today is a speci
     const today = todayStr();
     const typeInfo = ctx.db
       .prepare('INSERT INTO special_day_types (name, restricts_onion, restricts_garlic) VALUES (?, 1, 0)')
-      .run('Amavasai');
+      .run('Test Fast Day'); // Amavasai itself is seeded by migration 016
     ctx.db.prepare('INSERT INTO special_day_dates (date, special_day_type_id) VALUES (?, ?)').run(today, typeInfo.lastInsertRowid);
 
     const res = await fetch(`${ctx.base}/api/display/today`);
     const body = await res.json();
     assert.ok(Array.isArray(body.special_day));
-    assert.equal(body.special_day[0].name, 'Amavasai');
+    assert.equal(body.special_day[0].name, 'Test Fast Day');
     assert.equal(body.special_day[0].restricts_onion, 1);
   } finally {
     await ctx.close();
@@ -717,7 +717,7 @@ test('special_day_types/dates/assignments CRUD happy path, and the special day i
     const typeRes = await fetch(`${ctx.base}/api/special_day_types`, {
       method: 'POST',
       headers: pk(),
-      body: JSON.stringify({ name: 'Amavasai', restricts_onion: 1, restricts_garlic: 1 }),
+      body: JSON.stringify({ name: 'Test Fast Day', restricts_onion: 1, restricts_garlic: 1 }),
     });
     assert.equal(typeRes.status, 201);
     const type = await typeRes.json();
@@ -730,7 +730,7 @@ test('special_day_types/dates/assignments CRUD happy path, and the special day i
     });
     assert.equal(dateRes.status, 201);
     const dateRow = await dateRes.json();
-    assert.equal(dateRow.type_name, 'Amavasai');
+    assert.equal(dateRow.type_name, 'Test Fast Day');
 
     const listRes = await fetch(`${ctx.base}/api/special_day_dates?from=${today}&to=${today}`, { headers: pk() });
     assert.equal((await listRes.json()).length, 1);
@@ -747,7 +747,7 @@ test('special_day_types/dates/assignments CRUD happy path, and the special day i
     // read-only display endpoint with no editor identity.
     const displayRes = await fetch(`${ctx.base}/api/display/today`);
     const displayBody = await displayRes.json();
-    assert.ok(displayBody.special_day.some((s) => s.name === 'Amavasai'));
+    assert.ok(displayBody.special_day.some((s) => s.name === 'Test Fast Day'));
 
     const delRes = await fetch(`${ctx.base}/api/special_day_dates/${today}/${type.id}`, { method: 'DELETE', headers: pk() });
     assert.equal(delRes.status, 204);

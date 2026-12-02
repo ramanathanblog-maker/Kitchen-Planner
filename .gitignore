@@ -7,3 +7,6 @@ node_modules/
 # collision risk"); this directory is Syncthing's own bookkeeping, never
 # content to track.
 .stfolder/
+
+# Secrets for the container on Predator (e.g. KITCHEN_HA_TOKEN) — never commit, never bake into the image.
+.env

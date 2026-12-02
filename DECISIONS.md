@@ -225,3 +225,14 @@ Open:
 - **Rules from history never auto-apply.** Three kinds only — morning→noon pairing (≥4 co-occurrences, ≥50% and ≥2× base rate), minimum repeat gap (≥4 servings, shortest gap ≥7 days), "doesn't go" (style and vegetable each ≥8 servings, expected together ≥3, never seen, ≥120 days of history). Each needs ≥28 days of history; dismissed keys are remembered (`mining_dismissed`).
 - **Dish-list edits live in the data folder.** `data/taxonomy-comprehensive.json` wins over the image's copy, so an in-app edit survives redeploys and is backed up; *Check* runs the real loader on in-memory copies of both households (WAL header patched to open a serialized copy) before *Save*, which is sha-guarded and atomic. Trade-off accepted: while the data-folder copy exists, a newer repo JSON is ignored — OPERATIONS.md says how to notice and resolve it.
 - **Backups now include photos and the edited dish list** (`scripts/backup.sh`).
+
+---
+
+## 2026-12-02 — Special days from Home Assistant
+
+- **Read HA's panchangam calendar, not its sensors.** The `*_today` binary sensors and `sensor.pn_*` only describe today; the planner needs dates ahead (Friday's auto-draft). The calendar API returns 60 days in one call. The two "current tithi" sensors also disagreed on deploy day (நவமீ vs தசமி), so going to their common source avoids inheriting either bug.
+- **PK: Amavasai only blocks onion and garlic; Pournami, Ekadasi, Pradosham, Sashti, Krithigai and Sankatahara Chaturthi are labels**, each tweakable later on the Special days page (restrictions, time of day).
+- **Pull, every 6 h + on demand, read-only.** The token lives only in the container environment (`.env`, git- and docker-ignored). The sync owns only rows with `source = 'ha'`; manual dates are never touched; a removed HA date stays removed.
+- **Never skip an occurrence.** A tithi can fall between two days' check times; such an occurrence still gets the one day it covers most daylight. The waning/waxing half (for Sankatahara Chaturthi) is derived from the Pournami/Amavasai sequence, so it needs nothing from the feed beyond tithi names.
+- **Known gap until real samples:** the description parser is written to the format reported from Predator (`*திதி*— name HH:MM வரை, பின்பு …`) and tested on that. Confirm it against real event descriptions before relying on it; a mismatch shows on the page as "no tithi line the planner can read" and changes nothing.
+

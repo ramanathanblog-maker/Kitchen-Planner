@@ -9,10 +9,26 @@ const express = require('express');
 const { ApiError } = require('./errors');
 const { assertInDomain, assertRequired } = require('./validate');
 const { logEvent } = require('./resource');
+const { suppress } = require('../data/haSync');
+
+// ha_rule (Special days from Home Assistant): which panchangam fact makes a
+// date this kind of day. Validated here so a hand edit can't break the sync.
+function normaliseHaRule(value) {
+  if (value === null || value === '') return null;
+  let rule = value;
+  if (typeof rule === 'string') {
+    try { rule = JSON.parse(rule); } catch (e) { throw new ApiError(400, 'ha_rule must be JSON'); }
+  }
+  if (!rule || !['tithi', 'nakshatra'].includes(rule.kind)) throw new ApiError(400, 'ha_rule.kind must be tithi or nakshatra');
+  if (!Array.isArray(rule.names) || !rule.names.length || rule.names.some((n) => typeof n !== 'string' || !n.trim())) throw new ApiError(400, 'ha_rule.names must list the spellings to match');
+  if (!['sunrise', 'noon', 'sunset'].includes(rule.at)) throw new ApiError(400, 'ha_rule.at must be sunrise, noon or sunset');
+  if (rule.paksha != null && !['krishna', 'shukla'].includes(rule.paksha)) throw new ApiError(400, 'ha_rule.paksha must be krishna or shukla');
+  return JSON.stringify({ kind: rule.kind, names: rule.names.map((n) => n.trim()), at: rule.at, ...(rule.paksha ? { paksha: rule.paksha } : {}) });
+}
 
 function specialDayTypesRouter(db) {
   const router = express.Router();
-  const fields = ['name', 'default_notes', 'restricts_onion', 'restricts_garlic'];
+  const fields = ['name', 'default_notes', 'restricts_onion', 'restricts_garlic', 'ha_rule'];
 
   router.get('/', (req, res) => {
     res.json(db.prepare('SELECT * FROM special_day_types ORDER BY name').all());
@@ -25,8 +41,9 @@ function specialDayTypesRouter(db) {
   });
 
   router.post('/', (req, res) => {
-    const body = req.body || {};
+    const body = { ...(req.body || {}) };
     assertRequired(body, ['name']);
+    if (body.ha_rule !== undefined) body.ha_rule = normaliseHaRule(body.ha_rule);
     assertInDomain(body.restricts_onion, 'bool', 'restricts_onion');
     assertInDomain(body.restricts_garlic, 'bool', 'restricts_garlic');
     const cols = fields.filter((f) => body[f] !== undefined);
@@ -42,7 +59,8 @@ function specialDayTypesRouter(db) {
   });
 
   router.put('/:id', (req, res) => {
-    const body = req.body || {};
+    const body = { ...(req.body || {}) };
+    if (body.ha_rule !== undefined) body.ha_rule = normaliseHaRule(body.ha_rule);
     assertInDomain(body.restricts_onion, 'bool', 'restricts_onion');
     assertInDomain(body.restricts_garlic, 'bool', 'restricts_garlic');
     const current = db.prepare('SELECT * FROM special_day_types WHERE id = ?').get(req.params.id);
@@ -85,7 +103,7 @@ function specialDayDatesRouter(db) {
   const router = express.Router();
 
   router.get('/', (req, res) => {
-    let sql = `SELECT sdd.date, sdd.special_day_type_id, sdt.name AS type_name
+    let sql = `SELECT sdd.date, sdd.special_day_type_id, sdd.source, sdt.name AS type_name
                FROM special_day_dates sdd JOIN special_day_types sdt ON sdt.id = sdd.special_day_type_id`;
     const params = [];
     if (req.query.from) {
@@ -131,6 +149,9 @@ function specialDayDatesRouter(db) {
     if (!current) throw new ApiError(404, 'not_found');
     db.transaction(() => {
       db.prepare('DELETE FROM special_day_dates WHERE date = ? AND special_day_type_id = ?').run(date, typeId);
+      // A date the HA sync added would come straight back on the next sync;
+      // removing it here means "not this one".
+      if (current.source === 'ha') suppress(db, date, Number(typeId));
       logEvent(db, { who: req.editor, tableName: 'special_day_dates', rowId: 0, oldValue: current, newValue: null, source: 'manual_edit' });
     })();
     res.status(204).end();

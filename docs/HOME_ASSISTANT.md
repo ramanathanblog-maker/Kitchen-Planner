@@ -135,3 +135,10 @@ It needs no login and no editor identity, like the rest of `/api/display/*`. The
 
 - **`unavailable` in HA:** HA can't reach Predator. Run the `curl` above from the HA host, check that the container is up (`curl localhost:3010/health` on Predator), and check the IP hasn't changed (consider a DHCP reservation).
 - **Tamil shows as boxes in the Markdown card:** that device lacks a Tamil font. Current Android, iOS and desktop browsers include one. Option 2 always renders with the app's own font.
+
+---
+
+## The other direction: Special days from HA (2026-12-02)
+
+The planner also *reads* from HA: Amavasai and the other special days come from the panchangam calendar `calendar.tmilll_kamakoti_drik_panchangam`, so they no longer need typing in. It needs a long-lived token in `~/homelab/kitchenplanner/.env`. Setup, rules and troubleshooting are in `docs/OPERATIONS.md` → "Special days from Home Assistant". The `/api/display/ha` sensor above then shows the day's special day (e.g. "Amavasai · no onion, no garlic") on the dashboard as before.
+

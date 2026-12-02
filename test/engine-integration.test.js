@@ -159,11 +159,12 @@ test('integration (amavasai): no onion/garlic-flagged item is suggested for an a
     const db = openDb(dbPath);
     seed(db);
 
-    const typeInfo = db
-      .prepare('INSERT INTO special_day_types (name, restricts_onion, restricts_garlic) VALUES (?, 1, 1)')
-      .run('Amavasai');
+    // Amavasai (no onion, no garlic) is seeded by migration 016.
+    const amavasai = db.prepare("SELECT * FROM special_day_types WHERE name = 'Amavasai'").get();
+    assert.equal(amavasai.restricts_onion, 1);
+    assert.equal(amavasai.restricts_garlic, 1);
     const date = '2026-07-16';
-    db.prepare('INSERT INTO special_day_dates (date, special_day_type_id) VALUES (?, ?)').run(date, typeInfo.lastInsertRowid);
+    db.prepare('INSERT INTO special_day_dates (date, special_day_type_id) VALUES (?, ?)').run(date, amavasai.id);
 
     const onionDish = byExternalId(db, 'dish_011'); // vengaya_sambar, onion_flag=1
     const garlicDish = byExternalId(db, 'dish_166'); // poondu_kozhambu, garlic_flag=1

@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-02 23:18 IST
+last_updated: 2026-12-02 23:34 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -36,6 +36,11 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   close of server + DBs, ~2 s in dev). **Needs on Predator:** pull, then
   `docker compose up -d --build kitchen-planner`; `docker compose stop` should then exit 0.
   Also corrected in OPERATIONS.md: "compose needs no edit", the old plain-user cron line.
+
+- 2026-12-02 23:34 IST — Special days from HA built on the branch (migration 016, `src/data/haSync.js`,
+  Special days page; 297 tests). **Waiting on PK:** create the HA token into `.env`, merge the
+  snippet's `env_file` + `KITCHEN_HA_*` lines, pull + rebuild; and paste 3–4 real event
+  descriptions (an Amavasai day among them) so the parser is checked against the real feed.
 
 ## Deferred
 - 2026-12-02 23:00 IST — Real-data rehearsal on a side port (3011): skipped by PK; relying on
