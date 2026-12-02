@@ -8,7 +8,6 @@ style, soft cream background, no text"*. Check each by eye; save as
 `veg/<id>.png` or `family/<id>.png`; delete the line here.
 
 ## Vegetables & greens (veg/)
-- veg_015 senaikkizhangu (elephant foot yam)
 - veg_016 seppankizhangu (taro root, colocasia)
 - veg_017 vendaikkai (okra, lady's finger)
 - veg_018 cauliflower
