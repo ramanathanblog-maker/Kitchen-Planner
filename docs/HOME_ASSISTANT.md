@@ -1,11 +1,11 @@
 # Kitchen Planner on the Home Assistant dashboard
 
-v1.0 — 2026-12-02. PK applies this in Home Assistant. Nothing here changes Predator, the shared compose file, or the app's data. HA only **reads** from Kitchen Planner and never writes.
+v1.1 — 2026-12-02 (real address filled in). PK applies this in Home Assistant. Nothing here changes Predator, the shared compose file, or the app's data. HA only **reads** from Kitchen Planner and never writes.
 
-**Address used below:** `http://<predator-LAN-IP>:3010`. Replace it with Predator's LAN address (`ip -4 addr show` on Predator; the `192.168.78.x` network). Use the LAN IP, not the Tailscale IP. Home Assistant must be able to reach Predator on the home network. Check from the HA host:
+**Address used below:** `http://192.168.78.187:3010`, Predator's LAN address (checked 2026-12-02). HA runs on Predator itself with host networking, so this is the same machine; use the LAN IP, not the Tailscale IP. If Predator's address ever changes (consider a DHCP reservation), replace it here and in HA. Check from Predator:
 
 ```bash
-curl -s http://<predator-LAN-IP>:3010/api/display/ha | head -c 300
+curl -s http://192.168.78.187:3010/api/display/ha | head -c 300
 ```
 
 **Which household:** both cards show the same household as the wall display. That is RP's by default, or `KITCHEN_KIOSK_HOUSEHOLD` in the compose block.
@@ -20,7 +20,7 @@ This works wherever HA itself works, including away from home, because HA fetche
 
 ```yaml
 rest:
-  - resource: http://<predator-LAN-IP>:3010/api/display/ha
+  - resource: http://192.168.78.187:3010/api/display/ha
     scan_interval: 300          # every 5 minutes, same as the wall display
     timeout: 10
     sensor:
@@ -108,13 +108,13 @@ This is the app's own compact display page, with Tamil names in the app's fonts.
 
 ```yaml
 type: iframe                    # "Webpage" card in the UI
-url: http://<predator-LAN-IP>:3010/display?compact=1&theme=dark
+url: http://192.168.78.187:3010/display?compact=1&theme=dark
 aspect_ratio: 62%
 ```
 
 - `theme=dark` or `theme=light` matches the dashboard (the full kiosk defaults to light).
 - **LAN only.** The card loads the page in *your browser*, so it works when you open HA over plain `http` at home (PK's setup). A browser blocks an `http` page inside an `https` HA (Nabu Casa or a reverse proxy). Use Option 1 there.
-- For a dedicated wall tablet, open `http://<predator-LAN-IP>:3010/display` full-screen instead. It is a four-column layout (morning, noon, night, buy for tomorrow) that fits 1280×800 without scrolling.
+- For a dedicated wall tablet, open `http://192.168.78.187:3010/display` full-screen instead. It is a four-column layout (morning, noon, night, buy for tomorrow) that fits 1280×800 without scrolling.
 
 ---
 
