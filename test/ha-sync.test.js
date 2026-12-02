@@ -1,34 +1,38 @@
 // Special days from Home Assistant (PK 2026-12-02): the panchangam calendar's
-// daily events → special_day_dates. Descriptions follow the format reported
-// from Predator (labelled lines "*திதி*— name HH:MM வரை, பின்பு name", times
-// 24 h and past 24 for after midnight).
+// daily events → special_day_dates. test/fixtures/ha-panchangam-samples.json
+// holds real event descriptions pulled from HA on Predator (2026-12-02); the
+// synthetic days below use the same format ("*திதி*—name►HH:MM ; name►…").
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { startServer } = require('./support/server');
 const { addDays } = require('../src/data/dates');
-const { nameMatches, parseDay, daysFromEvents, matchDates, syncAll } = require('../src/data/haSync');
+const { nameMatches, parseDay, valueAt, pakshaAt, daysFromEvents, matchDates, syncAll } = require('../src/data/haSync');
+const REAL = require('./fixtures/ha-panchangam-samples.json');
 
 const TODAY = '2099-03-01';
 
-function ev(date, tithi, nakshatra = 'அஶ்வினீ', { rise = '06:20', set = '18:10' } = {}) {
+// tithi: "name►HH:MM ; name" as in the feed. No paksha line, so the sync
+// derives it (the real feed has one; see the fixture tests).
+function ev(date, tithi, nakshatra = 'அஶ்வினீ', { rise = '06:20', set = '18:10', moon = '---' } = {}) {
   return {
     start: { date },
     end: { date: addDays(date, 1) },
     summary: `${date} (காஞ்சீ)`,
     description: [
-      `*தேதி*— ${date}`,
-      `*திதி*— ${tithi}`,
-      `*நக்ஷத்ரம்*— ${nakshatra}`,
-      `*ஸூர்யோதயம்*— ${rise}`,
-      `*ஸூர்யாஸ்தமனம்*— ${set}`,
-      '*ராஹுகாலம்*— 12:00 - 13:30',
+      `*${date}*`,
+      `*திதி*—${tithi} `,
+      `*நக்ஷத்ரம்*—${nakshatra}`,
+      `*ஸூர்யோதயம்*—${rise}; *ஸூர்யாஸ்தமனம்*—${set}`,
+      `*சந்த்ரோதயம்*—${moon}; *சந்த்ராஸ்தமனம்*—---`,
+      '*அபராஹ்ண-காலம்*—13:10►15:25',
+      '*ராஹுகாலம்*—12:00–13:30;',
     ].join('\n'),
   };
 }
 
 // A plain fortnight: one tithi per day, changing at 22:00.
 function fortnight(start, names) {
-  return names.map((n, i) => ev(addDays(start, i), `${n} 22:00 வரை, பின்பு ${names[i + 1] || 'ப்ரதமா'}`));
+  return names.map((n, i) => ev(addDays(start, i), `${n}►22:00 ; ${names[i + 1] || 'ப்ரதமா'}`));
 }
 const KRISHNA = ['ப்ரதமா', 'த்விதீயா', 'த்ருதீயா', 'சதுர்த்தீ', 'பஞ்சமீ', 'ஷஷ்டீ', 'ஸப்தமீ', 'அஷ்டமீ', 'நவமீ', 'தஶமீ', 'ஏகாதஶீ', 'த்வாதஶீ', 'த்ரயோதஶீ', 'சதுர்தஶீ', 'அமாவாஸ்யா'];
 const SHUKLA = ['ப்ரதமா', 'த்விதீயா', 'த்ருதீயா', 'சதுர்த்தீ', 'பஞ்சமீ', 'ஷஷ்டீ', 'ஸப்தமீ', 'அஷ்டமீ', 'நவமீ', 'தஶமீ', 'ஏகாதஶீ', 'த்வாதஶீ', 'த்ரயோதஶீ', 'சதுர்தஶீ', 'பௌர்ணமீ'];
@@ -41,30 +45,55 @@ test('spelling drift: grantha and long/short vowels meet; different tithis do no
   assert.ok(!nameMatches('சதுர்தஶீ', ['சதுர்த்தீ']), 'chaturdasi is not chaturthi');
 });
 
-test('parse: tithi at sunrise / noon / sunset, times past 24 h, the date line is not the tithi', () => {
-  const d = parseDay(ev('2099-03-01', 'நவமீ 11:30 வரை, பின்பு தஶமீ 34:05 வரை', 'உத்திரம் 25:28 வரை').description);
-  assert.deepEqual(d.times, { sunrise: 380, noon: 735, sunset: 1090 });
-  assert.equal(d.tithi.sunrise, 'நவமீ');
-  assert.equal(d.tithi.noon, 'தஶமீ');
-  assert.equal(d.tithi.sunset, 'தஶமீ');
-  assert.equal(d.nakshatra.noon, 'உத்திரம்');
+test('parse: two fields on one line, times past 24 h, "---" moonrise, ➥', () => {
+  const d = parseDay(ev('2099-03-01', 'நவமீ►11:30 ; தஶமீ►34:05*', 'உத்திரம்►25:28* ➥', { moon: '---' }).description);
+  assert.deepEqual(d.times, { sunrise: 380, noon: 735, aparahna: 858, sunset: 1090, moonrise: 1090 });
+  const day = { ...d };
+  assert.equal(valueAt(day, 'tithi', 'sunrise'), 'நவமீ');
+  assert.equal(valueAt(day, 'tithi', 'noon'), 'தஶமீ');
+  assert.equal(valueAt(day, 'nakshatra', 'sunset'), 'உத்திரம்');
   assert.ok(d.found);
+});
+
+test('real feed samples: every day reads, and the right days come out', () => {
+  const days = daysFromEvents(REAL);
+  assert.ok(days.every((d) => d.found));
+  const by = Object.fromEntries(days.map((d) => [d.date, d]));
+  assert.equal(by['2026-12-08'].times.aparahna, Math.round((13 * 60 + 10 + 15 * 60 + 25) / 2));
+  assert.equal(valueAt(by['2026-12-24'], 'tithi', 'sunrise'), 'பௌர்ணமாஸீ');
+  assert.equal(valueAt(by['2026-12-24'], 'tithi', 'noon'), 'ப்ரதமா');
+  assert.equal(valueAt(by['2026-12-22'], 'nakshatra', 'sunrise'), "க்ரு'த்திகா");
+  assert.equal(pakshaAt(by['2026-12-26'], 'moonrise'), 'krishna');
+  assert.equal(pakshaAt(by['2026-12-22'], 'sunrise'), 'shukla');
+  // 26 Dec: tritiya ends 20:05, moonrise 20:28 → chaturthi (carried from the 27th's first item)
+  assert.equal(valueAt(by['2026-12-26'], 'tithi', 'moonrise'), 'சதுர்தீ');
+
+  const rules = {
+    amavasai: { kind: 'tithi', names: ['அமாவாஸ்யா', 'அமாவாசை', 'அமாவாஸை'], at: 'aparahna' },
+    pournami: { kind: 'tithi', names: ['பௌர்ணமாஸீ', 'பௌர்ணமீ', 'பௌர்ணமி'], at: 'sunset' },
+    krithigai: { kind: 'nakshatra', names: ["க்ரு'த்திகா", 'கிருத்திகை'], at: 'sunrise' },
+    sankatahara: { kind: 'tithi', names: ['சதுர்தீ', 'சதுர்த்தீ', 'சதுர்த்தி'], at: 'moonrise', paksha: 'krishna' },
+  };
+  assert.deepEqual(matchDates(days, rules.amavasai), ['2026-12-08']);
+  assert.deepEqual(matchDates(days, rules.krithigai), ['2026-12-22']);
+  assert.deepEqual(matchDates(days, rules.pournami), ['2026-12-24']);
+  assert.deepEqual(matchDates(days, rules.sankatahara), ['2026-12-26'], 'not the 27th: chaturthi has ended by moonrise');
 });
 
 const AMAVASAI = { kind: 'tithi', names: ['அமாவாஸ்யா', 'அமாவாசை'], at: 'noon' };
 
 test('Amavasai: the day it runs at noon — exactly one date per new moon', () => {
   const days = daysFromEvents([
-    ev('2099-03-01', 'சதுர்தஶீ 09:00 வரை, பின்பு அமாவாஸ்யா'),
-    ev('2099-03-02', 'அமாவாஸ்யா 07:10 வரை, பின்பு ப்ரதமா'),
+    ev('2099-03-01', 'சதுர்தஶீ►09:00 ; அமாவாஸ்யா'),
+    ev('2099-03-02', 'அமாவாஸ்யா►07:10 ; ப்ரதமா'),
   ]);
   assert.deepEqual(matchDates(days, AMAVASAI), ['2099-03-01']);
 });
 
 test('Amavasai never skipped: starts after noon, ends before next noon → the day with more daylight', () => {
   const days = daysFromEvents([
-    ev('2099-03-01', 'சதுர்தஶீ 14:00 வரை, பின்பு அமாவாஸ்யா'),
-    ev('2099-03-02', 'அமாவாஸ்யா 11:00 வரை, பின்பு ப்ரதமா'),
+    ev('2099-03-01', 'சதுர்தஶீ►14:00 ; அமாவாஸ்யா'),
+    ev('2099-03-02', 'அமாவாஸ்யா►11:00 ; ப்ரதமா'),
   ]);
   // day 1: 14:00→18:10 = 250 min; day 2: 06:20→11:00 = 280 min
   assert.deepEqual(matchDates(days, AMAVASAI), ['2099-03-02']);

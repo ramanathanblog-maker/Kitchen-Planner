@@ -40,72 +40,109 @@ function nameMatches(value, names) {
 }
 
 // ---- Description parsing -------------------------------------------------
-// Times are "HH:MM", 24 h, and may exceed 24 ("25:28" = 01:28 next day).
+// Real format (Kanchi Kamakoti drik panchangam, checked against samples pulled
+// on Predator 2026-12-02):
+//   *திதி*—பௌர்ணமாஸீ►06:58 ; ப்ரதமா►27:07*
+//   *பக்ஷம்*—க்ரு'ஷ்ணபக்ஷம்►30:21*
+//   *நக்ஷத்ரம்*—க்ரு'த்திகா►10:44
+//   *ஸூர்யோதயம்*—06:24; *ஸூர்யாஸ்தமனம்*—17:41
+//   *சந்த்ரோதயம்*—20:28          (or "---" when the moon doesn't rise that day)
+//   *அபராஹ்ண-காலம்*—13:10►15:25
+// "►HH:MM" is when that item ends; 24 h, past 24 for after midnight ("30:21*"
+// = 06:21 next day); "➥" or no time = runs on into the next day. Several
+// fields can share a line.
 function minutes(hhmm) {
-  const m = String(hhmm).match(/(\d{1,2})[:.](\d{2})/);
+  const m = String(hhmm || '').match(/(\d{1,2})[:.](\d{2})/);
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
-// Exact label text only — a skeleton match would let "திதி" (tithi) also
-// catch "தேதி" (date).
-function lineFor(lines, labels) {
-  return lines.find((l) => labels.some((lab) => l.includes(lab))) || null;
-}
-
-function afterLabel(line) {
-  // "*திதி*— நவமீ 25:28 வரை, பின்பு தசமீ" → text after the label/dash
-  const i = line.search(/[—–:-]/);
-  return (i >= 0 ? line.slice(i + 1) : line).replace(/\*/g, ' ');
-}
-
-// One labelled line → [{ name, end }] in order; end in minutes from the day's
-// midnight, null for "runs on past the day".
-function segments(line) {
-  if (!line) return [];
-  const body = afterLabel(line);
-  const out = [];
-  const re = /([஀-௿]+(?:\s+[஀-௿]+)?)\s*(?:\(?\s*(\d{1,2}[:.]\d{2})\s*\)?)?/g;
-  const SKIP = new Set(['வரை', 'பின்பு', 'பிறகு', 'முடிய', 'மேல்', 'அன்று', 'முழுவதும்'].map(skeleton));
-  let m;
-  while ((m = re.exec(body))) {
-    const words = m[1].split(/\s+/).filter((w) => !SKIP.has(skeleton(w)));
-    if (!words.length) {
-      if (m[2] && out.length && out[out.length - 1].end == null) out[out.length - 1].end = minutes(m[2]);
-      continue;
-    }
-    out.push({ name: words[0], end: m[2] ? minutes(m[2]) : null });
-  }
+// "*label*—value" pairs, value cut at the next field or the end of the line.
+function fields(description) {
+  const text = String(description || '').replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, '').replace(/\r/g, '');
+  const re = /\*([^*\n]+?)\*[ \t]*[—–]/g;
+  const hits = [...text.matchAll(re)];
+  const out = new Map();
+  hits.forEach((m, i) => {
+    const from = m.index + m[0].length;
+    const lineEnd = text.indexOf('\n', from);
+    const nextField = i + 1 < hits.length ? hits[i + 1].index : text.length;
+    const to = Math.min(lineEnd === -1 ? text.length : lineEnd, nextField);
+    const label = m[1].trim();
+    if (!out.has(label)) out.set(label, text.slice(from, to).trim().replace(/;\s*$/, ''));
+  });
   return out;
 }
 
+function field(map, labels) {
+  for (const l of labels) if (map.has(l)) return map.get(l);
+  return null;
+}
+
+// "A►06:58 ; B►27:07*" → [{ name: 'A', end: 418 }, { name: 'B', end: 1627 }]
+function segments(value) {
+  if (!value) return [];
+  return value
+    .split(';')
+    .map((part) => part.replace(/[*➥]/g, '').trim())
+    .filter(Boolean)
+    .map((part) => {
+      const [name, time] = part.split('►');
+      return { name: name.trim(), end: time != null ? minutes(time) : null };
+    })
+    .filter((x) => x.name && !/^\d/.test(x.name));
+}
+
+// What runs at minute t of the day; null if the list ran out (the caller
+// carries the next day's first item over, so that is rare).
 function at(segs, t) {
-  if (!segs.length) return null;
   for (const s of segs) if (s.end == null || s.end > t) return s.name;
-  return segs[segs.length - 1].name;
+  return null;
 }
 
 const LABELS = {
-  tithi: ['திதி', 'திதிஃ'],
-  nakshatra: ['நக்ஷத்ரம்', 'நட்சத்திரம்', 'நக்ஷத்திரம்'],
-  sunrise: ['ஸூர்யோதயம்', 'சூரியோதயம்', 'உதயம்'],
-  sunset: ['ஸூர்யாஸ்தமனம்', 'சூரிய அஸ்தமனம்', 'அஸ்தமனம்', 'ஸூர்யாஸ்தமயம்'],
+  tithi: ['திதி'],
+  nakshatra: ['நக்ஷத்ரம்', 'நட்சத்திரம்'],
+  paksha: ['பக்ஷம்', 'பட்சம்'],
+  sunrise: ['ஸூர்யோதயம்', 'சூரியோதயம்'],
+  sunset: ['ஸூர்யாஸ்தமனம்', 'சூரியாஸ்தமனம்'],
+  moonrise: ['சந்த்ரோதயம்', 'சந்திரோதயம்'],
+  aparahna: ['அபராஹ்ண-காலம்', 'அபராஹ்ணகாலம்'],
 };
+const MOMENTS = ['sunrise', 'noon', 'aparahna', 'sunset', 'moonrise'];
 
-// Event description → what runs at sunrise / noon / sunset.
+function pakshaOf(name) {
+  const k = skeleton(name);
+  if (k.includes(skeleton('க்ருஷ்ண'))) return 'krishna';
+  if (k.includes(skeleton('ஶுக்ல'))) return 'shukla';
+  return null;
+}
+
+// Event description → the day's moments and what runs through the day.
 function parseDay(description) {
-  const lines = String(description || '')
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<[^>]+>/g, '')
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean);
-  const rise = minutes((lineFor(lines, LABELS.sunrise) || '').replace(/^[^\d]*/, '')) ?? 6 * 60 + 15;
-  const set = minutes((lineFor(lines, LABELS.sunset) || '').replace(/^[^\d]*/, '')) ?? 18 * 60;
-  const times = { sunrise: rise, noon: Math.round((rise + set) / 2), sunset: set };
-  const tithi = segments(lineFor(lines, LABELS.tithi));
-  const nakshatra = segments(lineFor(lines, LABELS.nakshatra));
-  const pick = (segs) => ({ sunrise: at(segs, times.sunrise), noon: at(segs, times.noon), sunset: at(segs, times.sunset) });
-  return { times, tithi: pick(tithi), nakshatra: pick(nakshatra), segs: { tithi, nakshatra }, found: tithi.length > 0 };
+  const f = fields(description);
+  const sunrise = minutes(field(f, LABELS.sunrise)) ?? 6 * 60 + 15;
+  const sunset = minutes(field(f, LABELS.sunset)) ?? 18 * 60;
+  const ap = (field(f, LABELS.aparahna) || '').split('►').map(minutes);
+  const noon = Math.round((sunrise + sunset) / 2);
+  const times = {
+    sunrise,
+    noon,
+    // Middle of the afternoon period the feed gives; else a fifth of daylight after noon.
+    aparahna: ap.length === 2 && ap[0] != null && ap[1] != null ? Math.round((ap[0] + ap[1]) / 2) : Math.round(noon + (sunset - sunrise) / 5),
+    sunset,
+    // "---": no moonrise that day — the evening stands in for it.
+    moonrise: minutes(field(f, LABELS.moonrise)) ?? sunset,
+  };
+  const segs = {
+    tithi: segments(field(f, LABELS.tithi)),
+    nakshatra: segments(field(f, LABELS.nakshatra)),
+    paksha: segments(field(f, LABELS.paksha)).map((x) => ({ ...x, name: pakshaOf(x.name) || x.name })),
+  };
+  return { times, segs, found: segs.tithi.length > 0 };
+}
+
+function valueAt(day, kind, when) {
+  return at(day.segs[kind] || [], day.times[MOMENTS.includes(when) ? when : 'sunrise']);
 }
 
 // Minutes of daylight (sunrise → sunset) during which a matching tithi /
@@ -130,41 +167,43 @@ function eventDate(ev) {
   return (s.date || s.dateTime || '').slice(0, 10);
 }
 
-const PURNIMA = ['பௌர்ணமீ', 'பௌர்ணமி', 'பூர்ணிமா', 'பௌர்ணமை'];
+const PURNIMA = ['பௌர்ணமாஸீ', 'பௌர்ணமீ', 'பௌர்ணமி', 'பூர்ணிமா', 'பௌர்ணமை'];
 const AMAVASYA = ['அமாவாஸ்யா', 'அமாவாசை', 'அமாவாஸை'];
 
-// days: [{ date, ...parseDay }] sorted. Krishna paksha runs from the day
-// after Pournami up to Amavasai; shukla the other half. Days before the
-// first full/new moon in the window take the paksha the next one implies.
-function markPaksha(days) {
+// The feed gives paksha itself; only when a day lacks it is it derived
+// (waning from the day after Pournami up to Amavasai, waxing otherwise).
+function pakshaAt(day, when) {
+  const p = valueAt(day, 'paksha', when);
+  return p === 'krishna' || p === 'shukla' ? p : day.derivedPaksha || null;
+}
+
+function deriveMissingPaksha(days) {
   let current = null;
   for (const d of days) {
-    const t = d.tithi.sunrise;
-    d.paksha = current;
+    d.derivedPaksha = current;
+    const t = valueAt(d, 'tithi', 'sunrise');
     if (nameMatches(t, PURNIMA)) current = 'krishna';
     else if (nameMatches(t, AMAVASYA)) current = 'shukla';
   }
-  const firstKnown = days.findIndex((d) => d.paksha);
+  const firstKnown = days.findIndex((d) => d.derivedPaksha);
   if (firstKnown > 0) {
-    const before = days[firstKnown].paksha === 'krishna' ? 'shukla' : 'krishna';
-    for (let i = 0; i < firstKnown; i += 1) days[i].paksha = before;
+    const before = days[firstKnown].derivedPaksha === 'krishna' ? 'shukla' : 'krishna';
+    for (let i = 0; i < firstKnown; i += 1) days[i].derivedPaksha = before;
   }
-  return days;
 }
 
 function matchesRule(day, rule) {
   if (!rule || !Array.isArray(rule.names)) return false;
-  const when = ['sunrise', 'noon', 'sunset'].includes(rule.at) ? rule.at : 'sunrise';
-  const value = rule.kind === 'nakshatra' ? day.nakshatra[when] : day.tithi[when];
-  if (!nameMatches(value, rule.names)) return false;
-  return !rule.paksha || day.paksha === rule.paksha;
+  const kind = rule.kind === 'nakshatra' ? 'nakshatra' : 'tithi';
+  if (!nameMatches(valueAt(day, kind, rule.at), rule.names)) return false;
+  return !rule.paksha || pakshaAt(day, rule.at) === rule.paksha;
 }
 
 // Dates that are this kind of day. Normally: the day the tithi/nakshatra runs
-// at the rule's moment. But a tithi can start after noon one day and end
-// before noon the next, so a single moment misses it; each occurrence (a run
-// of days it touches in daylight) that no day matched still gets one date —
-// the day it covers the most daylight. So no Amavasai is ever skipped.
+// at the rule's moment. But a tithi can fall between two days' moments, so
+// each occurrence (a run of days it touches in daylight) that no day matched
+// still gets one date — the day it covers the most daylight. So no Amavasai
+// is ever skipped.
 function matchDates(days, rule) {
   if (!rule || !Array.isArray(rule.names)) return [];
   const out = [];
@@ -175,7 +214,7 @@ function matchDates(days, rule) {
     if (hits.length) out.push(...hits.map((d) => d.date));
     else {
       const best = run.reduce((a, b) => (daylightCover(b, rule) > daylightCover(a, rule) ? b : a));
-      if (!rule.paksha || best.paksha === rule.paksha) out.push(best.date);
+      if (!rule.paksha || pakshaAt(best, 'noon') === rule.paksha) out.push(best.date);
     }
     run = [];
   };
@@ -194,7 +233,20 @@ function daysFromEvents(events) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || byDate.has(date)) continue;
     byDate.set(date, { date, ...parseDay(ev.description) });
   }
-  return markPaksha([...byDate.values()].sort((a, b) => a.date.localeCompare(b.date)));
+  const days = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+  // A day's list stops at its last change ("த்ரு'தீயா►20:05" and nothing
+  // after); what follows is the next day's first item.
+  days.forEach((d, i) => {
+    const next = days[i + 1];
+    if (!next || next.date !== addDays(d.date, 1)) return;
+    for (const kind of ['tithi', 'nakshatra', 'paksha']) {
+      const segs = d.segs[kind];
+      const first = next.segs[kind][0];
+      if (segs.length && segs[segs.length - 1].end != null && first) segs.push({ name: first.name, end: null });
+    }
+  });
+  deriveMissingPaksha(days);
+  return days;
 }
 
 // ---- Applying to a household --------------------------------------------
@@ -311,4 +363,4 @@ function startHaSync(dbByHousehold, { intervalMs = 6 * 60 * 60 * 1000, log = con
   return timer;
 }
 
-module.exports = { config, skeleton, nameMatches, segments, parseDay, daysFromEvents, matchesRule, matchDates, daylightCover, applyDays, syncAll, syncStatus, suppress, startHaSync, WINDOW_DAYS };
+module.exports = { config, skeleton, nameMatches, fields, segments, parseDay, valueAt, pakshaAt, daysFromEvents, matchesRule, matchDates, daylightCover, applyDays, MOMENTS, syncAll, syncStatus, suppress, startHaSync, WINDOW_DAYS };

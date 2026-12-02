@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-02 23:34 IST
+last_updated: 2026-12-02 23:50 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -41,6 +41,10 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   Special days page; 297 tests). **Waiting on PK:** create the HA token into `.env`, merge the
   snippet's `env_file` + `KITCHEN_HA_*` lines, pull + rebuild; and paste 3–4 real event
   descriptions (an Amavasai day among them) so the parser is checked against the real feed.
+
+- 2026-12-02 23:50 IST — HA sync parser rewritten to the real feed format from PK's samples (Pournami,
+  Krithigai, Sankatahara were missed); migration 017 corrects the default rules (Amavasai →
+  aparahna, Sankatahara → moonrise). 298 tests. Needs on Predator: pull + rebuild.
 
 ## Deferred
 - 2026-12-02 23:00 IST — Real-data rehearsal on a side port (3011): skipped by PK; relying on

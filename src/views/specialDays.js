@@ -7,7 +7,7 @@
 const { pageShell, escapeHtml, jsonForAttr, ICONS } = require('./layout');
 const { formatDateHuman } = require('../data/dates');
 
-const AT_WORDS = { sunrise: 'at sunrise', noon: 'at noon', sunset: 'at sunset' };
+const AT_WORDS = { sunrise: 'at sunrise', noon: 'at noon', aparahna: 'in the afternoon (aparahna)', sunset: 'at sunset', moonrise: 'at moonrise' };
 const KIND_WORDS = { tithi: 'tithi', nakshatra: 'nakshatra' };
 
 function restrictions(t) {
@@ -54,7 +54,7 @@ function haCard(ha, editor) {
 
 function typeRow(t) {
   const rule = parseRule(t);
-  const atOptions = ['sunrise', 'noon', 'sunset']
+  const atOptions = Object.keys(AT_WORDS)
     .map((a) => `<option value="${a}"${rule && rule.at === a ? ' selected' : ''}>${AT_WORDS[a]}</option>`)
     .join('');
   return `<details class="rule"><summary><span class="rule__title"><span style="font-weight:650">${escapeHtml(t.name)}</span><span class="rule__meta" style="display:block">${escapeHtml(restrictions(t))}${rule ? ` · ${escapeHtml(ruleText(rule))}` : ''}</span></span>${ICONS.chevron}</summary>

@@ -9,7 +9,7 @@ const express = require('express');
 const { ApiError } = require('./errors');
 const { assertInDomain, assertRequired } = require('./validate');
 const { logEvent } = require('./resource');
-const { suppress } = require('../data/haSync');
+const { suppress, MOMENTS } = require('../data/haSync');
 
 // ha_rule (Special days from Home Assistant): which panchangam fact makes a
 // date this kind of day. Validated here so a hand edit can't break the sync.
@@ -21,7 +21,7 @@ function normaliseHaRule(value) {
   }
   if (!rule || !['tithi', 'nakshatra'].includes(rule.kind)) throw new ApiError(400, 'ha_rule.kind must be tithi or nakshatra');
   if (!Array.isArray(rule.names) || !rule.names.length || rule.names.some((n) => typeof n !== 'string' || !n.trim())) throw new ApiError(400, 'ha_rule.names must list the spellings to match');
-  if (!['sunrise', 'noon', 'sunset'].includes(rule.at)) throw new ApiError(400, 'ha_rule.at must be sunrise, noon or sunset');
+  if (!MOMENTS.includes(rule.at)) throw new ApiError(400, `ha_rule.at must be one of ${MOMENTS.join(', ')}`);
   if (rule.paksha != null && !['krishna', 'shukla'].includes(rule.paksha)) throw new ApiError(400, 'ha_rule.paksha must be krishna or shukla');
   return JSON.stringify({ kind: rule.kind, names: rule.names.map((n) => n.trim()), at: rule.at, ...(rule.paksha ? { paksha: rule.paksha } : {}) });
 }
