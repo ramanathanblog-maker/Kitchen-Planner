@@ -8,7 +8,6 @@ style, soft cream background, no text"*. Check each by eye; save as
 `veg/<id>.png` or `family/<id>.png`; delete the line here.
 
 ## Vegetables & greens (veg/)
-- veg_030 sundaikkai (turkey berry, a small cluster of green berries)
 - veg_031 kothavarangai (cluster beans)
 - veg_032 manathakkali (black nightshade berries with leaves)
 - veg_034 peerkangai (ridge gourd)
