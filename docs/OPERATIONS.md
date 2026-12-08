@@ -90,9 +90,14 @@ Added 2026-12-08, matching Avantage on the same host (PK chose: same age key, sa
 4. Root's crontab (replaces the 3 AM `backup.sh` line once a bundle has reached OneDrive), same `setpriv` + ACL pattern as before:
    ```
    7 * * * * cd /home/prakash/homelab/kitchenplanner && setpriv --reuid=999 --regid=999 --clear-groups sh -c 'KITCHEN_DATA_DIR=./data KITCHEN_BACKUP_RECIPIENTS=./backup-recipients.txt KITCHEN_BACKUP_OUTBOX=/srv/kitchenplanner/outbox ./scripts/backup-bundle.sh >> ./data/backups/bundle.log 2>&1'
-   12 * * * * cd /home/prakash/homelab/kitchenplanner && ./scripts/upload-outbox.sh >> ./data/backups/upload.log 2>&1
+   ```
+   The OneDrive copy goes in **prakash's** crontab, not root's:
+   ```
+   12 * * * * cd /home/prakash/homelab/kitchenplanner && ./scripts/upload-outbox.sh >> /home/prakash/kitchen-upload.log 2>&1
    ```
    (minute 7, so it doesn't start on the same minute as Avantage's run. uid 999 owns the outbox, so `--clear-groups` is fine.)
+
+   **Why the upload is prakash's job and not root's:** it needs the clinic-finance rclone token, which prakash owns (mode 600) inside a gocryptfs mount, plus docker access, which prakash has through the `docker` group. That is the exact identity the 2026-12-08 upload was tested with. Root would have to read that token through a FUSE mount owned by uid 1000 — probably fine, untested, and it needs no privilege it cannot already get. Least privilege and the tested path agree here.
 5. Record the actual outbox path, OneDrive remote and folder here, under this heading, with the date.
 
 ### Recorded 2026-12-08 13:45 IST — what is actually set up, and what the plan above got wrong
@@ -124,7 +129,9 @@ Added 2026-12-08, matching Avantage on the same host (PK chose: same age key, sa
 - Restore drill into a scratch folder (`--force`, because the live app stays up on :3010 and the guard only protects a live data dir): bundle verified, then every count and migration compared against the live databases — rp 67 plans / 12 meals / 189 history, ps 42 / 0 / 42, all three migrations (`017_ha_rules_real_feed.sql`, `001_init.sql`) **matched live exactly**. The scratch folder was deleted afterwards.
 - Before this worked, `upload-outbox.sh` took its lock with `exec 9>$OUTBOX/.upload.lock`, which cannot work: the outbox is 2750 owned by uid 999, so the uploader (uid 1000, via the group) may read it but not create a file in it. The lock is now the outbox **directory opened for reading** (`exec 9<$OUTBOX`); `flock(2)` works on any fd. Worth remembering if the outbox ownership is ever changed.
 
-**Still to do:** the two cron lines (step 4 above), removing the old 3 AM `backup.sh` line, and — while it is still true — the private key is in `~/kitchen-backup-key.txt` on Predator until PK has copied it into the password manager and it is shredded.
+**What removing the 3 AM line gives up.** `scripts/backup.sh` wrote **unencrypted** daily copies into `data/backups/` — `rp-DATE.db`, `ps-DATE.db`, `system-DATE.db`, `photos-DATE.tar.gz`, `taxonomy-DATE.json`, 14 of each, mode 0644. The bundle covers exactly the same content with better retention (48 hourly / 14 daily / 8 weekly) and off-site, but it needs the age private key, where the old copies needed nothing. That is the trade: lose the password-manager entry and the bundles are unreadable, whereas the plaintext dailies would still have been sitting there. They are also a liability — household data world-readable on an unencrypted disk, swept into any copy of `/home` — which is why the change is still right. **Note that retention only runs when the script runs**, so once the 3 AM line is gone the existing plaintext copies (and `kitchen-2026-07-18.db` from the July build) stay on disk indefinitely; delete them deliberately, as root, once a few hourly bundles have accumulated.
+
+**Still to do:** the two cron lines (step 4 above), removing the old 3 AM `backup.sh` line, clearing out those plaintext copies, and — while it is still true — the private key is in `~/kitchen-backup-key.txt` on Predator until PK has copied it into the password manager and it is shredded.
 
 **After a reboot:** Predator has a pending kernel upgrade (7.0.0-42 running, 7.0.0-44 expected) and a deferred `docker.service` restart. A reboot unmounts the clinic-finance gocryptfs vault, and the rclone token lives inside it, so **bundles keep being written but nothing reaches OneDrive until the vault is unlocked again**. `upload.log` will say so. Unlocking that vault belongs in the post-reboot checklist.
 
