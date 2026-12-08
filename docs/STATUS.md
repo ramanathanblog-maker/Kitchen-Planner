@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-08 13:45 IST
+last_updated: 2026-12-08 14:10 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -29,7 +29,16 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   storage mode, so cards 1b/1c were handed to PK to paste (not yet confirmed); 1d reminder not added.
 
 ## In progress
-- 2026-12-08 13:45 IST — **Hourly off-site backups: groundwork done, not yet running.** Applied:
+- 2026-12-08 14:10 IST — **Off-site backups proven end to end; only the cron lines are left.** First
+  bundle `kitchen-20261208T0835Z.tar.age` (522,552 bytes) made as uid 999, copied to
+  `onedrive:KitchenPlannerBackups` and checksum-verified there (0 differences). Restore drill into a
+  scratch folder matched the live databases exactly on every count and migration (rp 67/12/189,
+  ps 42/0/42, `017_ha_rules_real_feed.sql`). The kitchen uses **its own** age key, not Avantage's —
+  Avantage's Predator `.env` had no recipient, and the drill needs the private key on this disk.
+  Left: the two cron lines and removing the 3 AM `backup.sh` line (root, PK), and shredding
+  `~/kitchen-backup-key.txt` once the private half is in the password manager. Details and the
+  post-reboot gotcha: OPERATIONS.md, "Hourly encrypted off-site backups".
+- 2026-12-08 13:45 IST — [superseded by the entry above] Groundwork:
   `scripts/upload-outbox.sh` (one-shot `rclone/rclone:1.68.2`, `copy` not `sync`, reuses
   clinic-finance's OneDrive token), `/backup-recipients.txt` gitignored, OneDrive folder
   `onedrive:KitchenPlannerBackups` created and write access proved, and the real outbox /

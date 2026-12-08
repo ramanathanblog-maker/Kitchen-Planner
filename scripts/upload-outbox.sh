@@ -38,8 +38,11 @@ die() { echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) upload-outbox: ERROR: $*" >&2; exit
 [ -r "$CONF_DIR/rclone.conf" ] || die "cannot read $CONF_DIR/rclone.conf — is the clinic-finance vault unlocked?"
 command -v docker >/dev/null 2>&1 || die "docker is not available"
 
-# One upload at a time; a slow hour must not overlap the next.
-exec 9>"$OUTBOX/.upload.lock"
+# One upload at a time; a slow hour must not overlap the next. The lock is the
+# outbox directory opened for READING: the outbox is mode 2750 owned by uid 999,
+# so the uploader (uid 1000, via the group) cannot create a lock file in it, but
+# it can open it for reading, and flock(2) works on any fd.
+exec 9<"$OUTBOX"
 flock -n 9 || die "another upload is still running"
 
 n="$(find "$OUTBOX" -maxdepth 1 -name 'kitchen-*.tar.age' -type f | wc -l | tr -d ' ')"

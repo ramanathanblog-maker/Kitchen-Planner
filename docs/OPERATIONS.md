@@ -114,7 +114,19 @@ Added 2026-12-08, matching Avantage on the same host (PK chose: same age key, sa
 
 **Shared failure mode to know about:** the rclone token lives inside the clinic-finance gocryptfs vault (`/srv/clinic-finance/vault` → `/home/prakash/clinic-finance-data`). **While that vault is locked, kitchen bundles are still made and still land in the outbox, but nothing reaches OneDrive.** `upload-outbox.sh` exits non-zero and says so in `upload.log` rather than failing silently. Reusing Avantage's/finance's key and token was PK's choice (2026-12-08); the same age private key therefore decrypts both the kitchen bundles and the clinic backups.
 
-**Still to do** (needs root, and PK's key): install `age` (`sudo apt-get install -y age` — not installed as of this entry, so no bundle has been made yet), put the age public key in `backup-recipients.txt`, create the outbox, run one backup by hand, prove the restore, then add the two cron lines and remove the old 3 AM `backup.sh` line.
+**The kitchen has its own age key, not Avantage's** (PK 2026-12-08, reversing the earlier "same age key"). Avantage's Predator `.env` turned out to have no `BACKUP_RECIPIENT` at all (`new-site-env.mjs` writes it empty, and the Predator install used `--init-env --site predator`), so there was nothing here to share; its real keys belong to the Windows clinic sites. The deciding reason is this runbook's own restore drill: it needs the **private** key in a file on Predator, and Avantage's design keeps that key in the password manager and off this unencrypted disk. A kitchen-only key means a drill risks menus and photos, never patient backups, and the two keys rotate independently. Made with `age-keygen` (same X25519 format as Avantage's `backup-key.mjs`); the public half is in `backup-recipients.txt` (gitignored), the private half in the password manager only.
+
+### Verified end to end 2026-12-08 14:10 IST
+
+- `age` 1.2.1-1build1 installed; outbox created `drwxr-s--- 999 prakash` (2750) under `/srv/kitchenplanner` (0755), so uid 1000 can traverse.
+- First bundle `kitchen-20261208T0835Z.tar.age`, 522,552 bytes, written by the `setpriv` line as uid 999 and copied to the outbox `0640 999:prakash`.
+- `scripts/upload-outbox.sh` copied it to `onedrive:KitchenPlannerBackups`; `rclone check --checksum` against the outbox: **0 differences, 1 matching file**.
+- Restore drill into a scratch folder (`--force`, because the live app stays up on :3010 and the guard only protects a live data dir): bundle verified, then every count and migration compared against the live databases — rp 67 plans / 12 meals / 189 history, ps 42 / 0 / 42, all three migrations (`017_ha_rules_real_feed.sql`, `001_init.sql`) **matched live exactly**. The scratch folder was deleted afterwards.
+- Before this worked, `upload-outbox.sh` took its lock with `exec 9>$OUTBOX/.upload.lock`, which cannot work: the outbox is 2750 owned by uid 999, so the uploader (uid 1000, via the group) may read it but not create a file in it. The lock is now the outbox **directory opened for reading** (`exec 9<$OUTBOX`); `flock(2)` works on any fd. Worth remembering if the outbox ownership is ever changed.
+
+**Still to do:** the two cron lines (step 4 above), removing the old 3 AM `backup.sh` line, and — while it is still true — the private key is in `~/kitchen-backup-key.txt` on Predator until PK has copied it into the password manager and it is shredded.
+
+**After a reboot:** Predator has a pending kernel upgrade (7.0.0-42 running, 7.0.0-44 expected) and a deferred `docker.service` restart. A reboot unmounts the clinic-finance gocryptfs vault, and the rclone token lives inside it, so **bundles keep being written but nothing reaches OneDrive until the vault is unlocked again**. `upload.log` will say so. Unlocking that vault belongs in the post-reboot checklist.
 
 ---
 
