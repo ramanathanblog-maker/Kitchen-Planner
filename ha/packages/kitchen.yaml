@@ -1,0 +1,27 @@
+# Home Assistant package: Kitchen Planner sensors (sensor.kitchen_menu,
+# sensor.kitchen_shopping_tomorrow). Live on Predator as
+# ~/homelab/homeassistant/packages/kitchen.yaml (HA loads
+# `packages: !include_dir_named packages`). Kept here so a rebuilt Predator
+# gets it from GitHub: copy it back into HA's packages folder and restart HA.
+# No secrets: it only reads the planner's public /api/display/ha feed.
+# Cards (pasted by hand into the Kitchen dashboard) are in docs/HOME_ASSISTANT.md 1b/1c.
+rest:
+  - resource: http://192.168.78.187:3010/api/display/ha
+    scan_interval: 300          # every 5 minutes, same as the wall display
+    timeout: 10
+    sensor:
+      - name: Kitchen menu
+        unique_id: kitchen_planner_menu
+        value_template: "{{ value_json.state }}"   # e.g. "Noon: Rava Upma, Thengai Chutney"
+        json_attributes:
+          - date_label
+          - now_slot
+          - special_day
+          - morning
+          - noon
+          - night
+          - shopping_tomorrow
+      - name: Kitchen shopping tomorrow
+        unique_id: kitchen_planner_shopping_tomorrow
+        value_template: "{{ value_json.shopping_tomorrow.count }}"
+        unit_of_measurement: items

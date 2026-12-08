@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-03 00:21 IST
+last_updated: 2026-12-08 13:19 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -61,6 +61,12 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
 - 2026-12-02 23:50 IST — HA sync parser rewritten to the real feed format from PK's samples (Pournami,
   Krithigai, Sankatahara were missed); migration 017 corrects the default rules (Amavasai →
   aparahna, Sankatahara → moonrise). 298 tests. Needs on Predator: pull + rebuild.
+
+- 2026-12-08 13:19 IST — **Disaster-recovery backups built on the branch** (PK yes, same age key + uploader as
+  Avantage): `scripts/backup-bundle.sh` (hourly, encrypted, 48h/14d/8w), `scripts/restore-bundle.sh`,
+  `ha/packages/kitchen.yaml` now in git, OPERATIONS.md "Rebuild Predator from scratch" + "Hourly
+  encrypted off-site backups". Rehearsed with synthetic data (2 bugs found and fixed). **Needs on
+  Predator:** the setup in OPERATIONS.md → "On Predator", then confirm a bundle reaches OneDrive.
 
 ## Deferred
 - 2026-12-02 23:00 IST — Real-data rehearsal on a side port (3011): skipped by PK; relying on

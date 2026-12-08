@@ -5,7 +5,9 @@ v2.0 — 2026-12-02 (the redesign: migrations 010–015, photos, in-app dish lis
 This is the single ops runbook (CLAUDE.md A4: exactly one OPERATIONS.md, updated in place, never forked). Audience: PK, operating this as a homelab service on Predator.
 
 ## Contents
-- **December 2026 deploy (from the July image)** — start here
+- **Rebuild Predator from scratch (disaster recovery)** — if the drive is gone
+- Hourly encrypted off-site backups
+- **December 2026 deploy (from the July image)**
 - What lives in the data folder
 - Start / stop
 - Migrate
@@ -19,6 +21,73 @@ This is the single ops runbook (CLAUDE.md A4: exactly one OPERATIONS.md, updated
 - Special days from Home Assistant
 - Docs sync (Syncthing) collision risk
 - §Smoke-Test (Phase 4, unchanged)
+
+---
+
+## Rebuild Predator from scratch (disaster recovery)
+
+Added 2026-12-08 (PK: "the entire app with its data must be stored securely in the backup … I must be able to restore the entire history … onto my replacement drive"). Rehearsed end to end with synthetic data on 2026-12-08 (see below). Everything the planner needs comes from three places:
+
+| From | What |
+|---|---|
+| **GitHub** (`ramanathanblog-maker/Kitchen-Planner`, branch `main`) | code, pictures, migrations, these docs, the compose block (`docker-compose.snippet.yml`), the HA sensors file (`ha/packages/kitchen.yaml`), the HA card YAML (`docs/HOME_ASSISTANT.md` 1b/1c) |
+| **OneDrive** (newest `kitchen-*.tar.age`, see next section) | both households' databases (all plans, meals, rules, history, imports, shopping, special days, settings), `system.db`, the households' photos, an edited dish list |
+| **PK's password manager** | the **age private key** (the one shared with Avantage), the **HA long-lived token** ("Kitchen Planner"), the Microsoft/OneDrive and GitHub logins |
+
+Nothing else is needed: the root cron line, the `/home/prakash` ACL and the uploader are rebuilt from the steps below.
+
+1. **New drive:** install Ubuntu Server, Docker (with Compose ≥ 2.24), `git`, `sqlite3`, `age`, `rclone`, `curl`. Same user `prakash`, same LAN address `192.168.78.187` (DHCP reservation) so Home Assistant and phones keep working.
+2. **Code:**
+   ```bash
+   mkdir -p ~/homelab && cd ~/homelab && git clone https://github.com/ramanathanblog-maker/Kitchen-Planner.git kitchenplanner
+   ```
+   Add the `kitchen-planner:` block from `kitchenplanner/docker-compose.snippet.yml` to `~/homelab/docker-compose.yml` (with the other services' blocks, which their own repos/runbooks restore).
+3. **Newest bundle from OneDrive:** sign rclone in once (`rclone config`, the same OneDrive remote Avantage uses), then list and fetch the newest kitchen bundle:
+   ```bash
+   rclone lsf <remote>:<kitchen folder> | sort | tail -3
+   rclone copy <remote>:<kitchen folder>/kitchen-YYYYMMDDTHHMMZ.tar.age ~/restore/
+   ```
+   (The exact remote and folder names are recorded under "Hourly encrypted off-site backups → On Predator".)
+4. **Key, only for the restore:** paste the age private key from the password manager into a file, `chmod 600 ~/restore/owner.key`.
+5. **Restore** (app not running yet; as root so the files end up owned by the container's user, uid 999):
+   ```bash
+   cd ~/homelab && sudo sh kitchenplanner/scripts/restore-bundle.sh --identity ~/restore/owner.key --data-dir ./kitchenplanner/data ~/restore/kitchen-*.tar.age
+   ```
+   It checks every file's checksum and every database's integrity, moves anything already in `data/` aside (never deletes), and prints plans/meals/history counts and the migration per household. Then **delete the key file**: `shred -u ~/restore/owner.key`.
+6. **HA token:** `printf 'KITCHEN_HA_TOKEN=%s\n' 'PASTE_TOKEN_HERE' > ~/homelab/kitchenplanner/.env && chmod 600 ~/homelab/kitchenplanner/.env` (or create a new token in HA if HA itself was rebuilt).
+7. **Start and check:**
+   ```bash
+   export GIT_COMMIT=$(git -C kitchenplanner rev-parse --short HEAD) BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+   docker compose up -d --build kitchen-planner && sleep 5 && curl -s localhost:3010/health
+   ```
+   `migration` must equal what step 5 printed (or be newer, if GitHub has newer code: the app migrates forward on start). Open the app on a phone: Week shows the plans, Kitchen → Recent changes shows the history, Special days shows "Synced …".
+8. **Home Assistant side:** copy `kitchenplanner/ha/packages/kitchen.yaml` into HA's `packages/` folder, `check_config`, restart HA; paste the cards from `docs/HOME_ASSISTANT.md` 1b/1c into the Kitchen dashboard if HA's own restore didn't bring them back.
+9. **Backups again:** redo "Hourly encrypted off-site backups → On Predator" (ACL, root cron, outbox, uploader) and confirm a new bundle reaches OneDrive within the hour. Until then nothing new is protected.
+
+**Rehearsal, 2026-12-08 (dev container, synthetic data, not Predator):** app running and being written to during the backup; bundle encrypted (age header, no plaintext SQLite inside); wiped; restored onto an empty "new drive" folder with the private key; RP 6 plans / 6 history entries / 1 shopping item and PS 0/0/0, migration `017_ha_rules_real_feed.sql` on both, before and after; photo served; app healthy on the restored data. Also refused: restore while the app was up, a wrong key, a damaged bundle (existing data untouched each time). **The rehearsal found two real bugs**, both fixed before anything was deployed: the manifest read the migration from a non-existent column and silently wrote "none" (so the restore check compared "none" with "none"), and a row-count mismatch on restore was printed but did not fail. Automated as `test/backup-bundle.test.js` (skips where `sqlite3`/`age` are missing).
+
+---
+
+## Hourly encrypted off-site backups
+
+Added 2026-12-08, matching Avantage on the same host (PK chose: same age key, same OneDrive uploader, kitchen bundles in their own folder).
+
+- **What:** `scripts/backup-bundle.sh` makes one bundle per run, `kitchen-YYYYMMDDTHHMMZ.tar.age`: every `data/*.db` (SQLite online backup, safe while the app writes, each `PRAGMA integrity_check`ed), `data/photos/`, any edited dish list, a `MANIFEST` (time, git commit, per-database migration and row count of every table) and `SHA256SUMS`. Encrypted with `age` to the **public** key before it is written anywhere; the plaintext exists only in a private temp folder that is removed on exit. It refuses to run without a key rather than write an unencrypted backup.
+- **Not in it, on purpose:** the HA token (`.env`, a secret: password manager), anything in GitHub.
+- **When / how long:** hourly. Kept: every bundle of the last 48 h, the newest of each of the last 14 days, the newest of each of the last 8 ISO weeks — in `data/backups/bundles/` and in the outbox alike (about 70 bundles; each is a few hundred KB plus photos).
+- **Off-site:** each new bundle is also copied (mode 0640, written as `.part` then renamed, so the uploader never sends half a file) into `$KITCHEN_BACKUP_OUTBOX`, a folder only Avantage's uploader user can read besides the app; that uploader sends it to OneDrive hourly with rclone. If the uploader mirrors the outbox (`rclone sync`), OneDrive keeps exactly the retention above; with `rclone copy` it keeps everything.
+- **Watch it:** `tail ~/homelab/kitchenplanner/data/backups/bundle.log`; the newest file in `data/backups/bundles/` should never be more than ~1 h old, and the same name should appear on OneDrive.
+
+### On Predator (PK's setup; the Predator session applies it)
+1. `age` and `flock` installed (`sudo apt-get install -y age util-linux`).
+2. The **public** key Avantage encrypts to, copied to `/home/prakash/homelab/kitchenplanner/backup-recipients.txt` (readable by uid 999; a public key is not secret).
+3. An outbox for the kitchen bundles next to Avantage's (e.g. a `kitchenplanner/` folder in the same outbox root): owner uid 999, group = the uploader's group, mode `2750` (setgid, so every bundle takes the uploader's group; the script writes them `0640`). Add it to the uploader's rclone job as its own OneDrive folder. Whatever path the uploader needs to reach must be traversable by the uploader user too.
+4. Root's crontab (replaces the 3 AM `backup.sh` line once a bundle has reached OneDrive), same `setpriv` + ACL pattern as before:
+   ```
+   7 * * * * cd /home/prakash/homelab/kitchenplanner && setpriv --reuid=999 --regid=999 --clear-groups sh -c 'KITCHEN_DATA_DIR=./data KITCHEN_BACKUP_RECIPIENTS=./backup-recipients.txt KITCHEN_BACKUP_OUTBOX=<outbox> ./scripts/backup-bundle.sh >> ./data/backups/bundle.log 2>&1'
+   ```
+   (minute 7, so it doesn't start on the same minute as Avantage's run. uid 999 owns the outbox, so `--clear-groups` is fine.)
+5. Record the actual outbox path, OneDrive remote and folder here, under this heading, with the date.
 
 ---
 
@@ -111,7 +180,8 @@ sudo rm -rf ~/homelab/kitchenplanner-july ~/kp-predeploy-<date>
 | `photos/rp/`, `photos/ps/` | "Use my own photo" uploads (≤ 1200 px JPEGs) | the app |
 | `taxonomy-comprehensive.json` | PK's edited dish list — only if saved from Kitchen → Dish list | the app |
 | `taxonomy-comprehensive.previous.json` | the edited list before the latest save / restore | the app |
-| `backups/` | `scripts/backup.sh` output | cron |
+| `backups/bundles/` | hourly encrypted bundles (`scripts/backup-bundle.sh`); a copy of each goes to the off-site outbox | cron (root → uid 999) |
+| `backups/*.db`, `photos-*.tar.gz` | older daily plaintext copies (`scripts/backup.sh`), same drive; superseded by the bundles | — |
 
 Bundled illustrations (`public/img/library/`) ship in the image, not here.
 

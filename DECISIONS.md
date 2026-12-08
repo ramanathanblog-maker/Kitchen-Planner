@@ -246,3 +246,15 @@ Open:
 - **Never block a page on HA.** A 10-minute background refresh keeps the last good reading in memory, stamped with the IST date it was read; a reading from another date is never shown, so after midnight the line disappears for up to 10 min rather than showing yesterday's tithi. HA down / not configured / `unknown` → the line is absent; the page is unchanged.
 - **Feed spelling kept** (நவமீ, தஶமீ) — exactly what the sensor says, no second name map to drift from HA's.
 
+---
+
+## 2026-12-08 — Disaster recovery: hourly encrypted off-site backups
+
+PK (relayed from the Avantage session, then confirmed here): the whole app and its history must survive losing Predator's drive — code from GitHub, everything else from an off-site encrypted backup, at most about an hour lost, secrets in the password manager, steps written down and rehearsed.
+
+- **One self-checking bundle per hour** (`scripts/backup-bundle.sh`): all databases via SQLite's online backup + `integrity_check`, photos, an edited dish list, a MANIFEST (migration + row count per table) and SHA256SUMS. Encrypted with `age` to a public key before it touches disk; refuses to run unencrypted.
+- **PK chose to share Avantage's age key and OneDrive uploader**; kitchen bundles get their own outbox/OneDrive folder. Retention 48 hourly / 14 daily / 8 weekly, both locally and in the outbox.
+- **Secrets stay out of bundles:** the HA token lives in the password manager, not in a backup that the same key opens. **The HA package moves into git** (`ha/packages/kitchen.yaml`, no secrets) instead of being reached into from HA's folder.
+- **Restore never deletes** (`scripts/restore-bundle.sh`): verifies checksums and integrity first, moves existing data aside, sets ownership to the container user, and fails if migrations or row counts differ from the manifest.
+- **Rehearsed before deploy**; it caught two bugs: a silently wrong migration column, and row-count mismatches that didn't fail the restore. Both fixed; the rehearsal is now `test/backup-bundle.test.js`.
+
