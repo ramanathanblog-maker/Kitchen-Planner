@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-08 14:10 IST
+last_updated: 2026-12-08 17:50 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -8,6 +8,14 @@ After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older Jul
 OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lost.
 
 ## Working
+- 2026-12-08 17:50 IST — **Hourly encrypted off-site backups are running.** Root's crontab makes a
+  bundle at minute 7 as uid 999 (`backup-bundle.sh`, age-encrypted to the kitchen's own key);
+  prakash's crontab copies the outbox `/srv/kitchenplanner/outbox` to `onedrive:KitchenPlannerBackups`
+  at minute 12 (`upload-outbox.sh`, clinic-finance's rclone image and token, `copy` not `sync`).
+  Verified on the first real cycle: bundle at 12:07:01 UTC, upload at 12:12:01, both on OneDrive.
+  The old 3 AM `backup.sh` line is gone. Restore was drilled against live counts beforehand.
+  Untested: the photo path (`data/photos/` does not exist yet, so bundles say `photos=0`).
+  Post-reboot: the clinic-finance gocryptfs vault must be unlocked or uploads stop (noisily).
 - 2026-12-02 23:00 IST — Live :3010 is still the July build: `/health` → migration
   `009_noon_chutney_fix.sql`, taxonomy 1.7, git_commit "unknown". Data: single `kitchen.db`.
 - 2026-12-02 23:00 IST — `kitchenplanner-new` cloned (2bced23, branch not yet merged to main).
@@ -29,7 +37,7 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   storage mode, so cards 1b/1c were handed to PK to paste (not yet confirmed); 1d reminder not added.
 
 ## In progress
-- 2026-12-08 14:10 IST — **Off-site backups proven end to end; only the cron lines are left.** First
+- 2026-12-08 17:50 IST — [done, see Working] Off-site backups proven end to end; only the cron lines were left. First
   bundle `kitchen-20261208T0835Z.tar.age` (522,552 bytes) made as uid 999, copied to
   `onedrive:KitchenPlannerBackups` and checksum-verified there (0 differences). Restore drill into a
   scratch folder matched the live databases exactly on every count and migration (rp 67/12/189,
