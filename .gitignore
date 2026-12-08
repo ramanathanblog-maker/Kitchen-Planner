@@ -10,3 +10,7 @@ node_modules/
 
 # Secrets for the container on Predator (e.g. KITCHEN_HA_TOKEN) — never commit, never bake into the image.
 .env
+
+# The age PUBLIC key this host encrypts backups to. Not a secret, but host-specific
+# and PK asked that no key material go into git (see docs/OPERATIONS.md, hourly backups).
+/backup-recipients.txt

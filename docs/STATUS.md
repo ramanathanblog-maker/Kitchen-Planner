@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-08 13:19 IST
+last_updated: 2026-12-08 13:45 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -29,6 +29,20 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   storage mode, so cards 1b/1c were handed to PK to paste (not yet confirmed); 1d reminder not added.
 
 ## In progress
+- 2026-12-08 13:45 IST — **Hourly off-site backups: groundwork done, not yet running.** Applied:
+  `scripts/upload-outbox.sh` (one-shot `rclone/rclone:1.68.2`, `copy` not `sync`, reuses
+  clinic-finance's OneDrive token), `/backup-recipients.txt` gitignored, OneDrive folder
+  `onedrive:KitchenPlannerBackups` created and write access proved, and the real outbox /
+  remote / folder / mode decisions recorded in OPERATIONS.md under "Hourly encrypted off-site
+  backups". **No bundle exists yet** — `age` is not installed on Predator and
+  `BACKUP_RECIPIENT` has not been read out of Avantage's `.env`, so the backup script still
+  refuses to run. Blocked on PK's root steps: install `age`, write the age public key into
+  `backup-recipients.txt`, create `/srv/kitchenplanner/outbox` (uid 999, group `prakash`, 2750),
+  then the by-hand run, the restore drill, and the two cron lines (which replace the 3 AM
+  `backup.sh` line). Sequence and exact commands: OPERATIONS.md, same heading.
+- 2026-12-08 13:45 IST — `ha/packages/kitchen.yaml` and the live
+  `~/homelab/homeassistant/packages/kitchen.yaml` were diffed and are **structurally identical**
+  (parsed both with PyYAML); the repo copy differs only by comments. Neither file was changed.
 - 2026-12-02 23:00 IST — December 2026 deploy per OPERATIONS.md, run in full now (PK
   decision). [2026-12-02 23:05 IST: steps 1–6 done; left: step 7 phone click-through (PK), Syncthing
   restart, root backup cron + preflight, step 9 Home Assistant, cleanup after a week.] Root steps (backup copy, data copy, rp.db rename, root cron) are pasted by PK;

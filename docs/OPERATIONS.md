@@ -81,13 +81,40 @@ Added 2026-12-08, matching Avantage on the same host (PK chose: same age key, sa
 ### On Predator (PK's setup; the Predator session applies it)
 1. `age` and `flock` installed (`sudo apt-get install -y age util-linux`).
 2. The **public** key Avantage encrypts to, copied to `/home/prakash/homelab/kitchenplanner/backup-recipients.txt` (readable by uid 999; a public key is not secret).
-3. An outbox for the kitchen bundles next to Avantage's (e.g. a `kitchenplanner/` folder in the same outbox root): owner uid 999, group = the uploader's group, mode `2750` (setgid, so every bundle takes the uploader's group; the script writes them `0640`). Add it to the uploader's rclone job as its own OneDrive folder. Whatever path the uploader needs to reach must be traversable by the uploader user too.
+3. An outbox at **`/srv/kitchenplanner/outbox`**: owner uid 999, group `prakash` (gid 1000), mode `2750` (setgid, so every bundle takes the uploader's group; the script writes them `0640`), with `/srv/kitchenplanner` itself `0755` so the uploader can traverse to it. It is deliberately **outside** `data/`, so the container's `/app/data` mount cannot read the bundles.
+   ```
+   sudo mkdir -p /srv/kitchenplanner/outbox
+   sudo chown 999:1000 /srv/kitchenplanner/outbox
+   sudo chmod 0755 /srv/kitchenplanner && sudo chmod 2750 /srv/kitchenplanner/outbox
+   ```
 4. Root's crontab (replaces the 3 AM `backup.sh` line once a bundle has reached OneDrive), same `setpriv` + ACL pattern as before:
    ```
-   7 * * * * cd /home/prakash/homelab/kitchenplanner && setpriv --reuid=999 --regid=999 --clear-groups sh -c 'KITCHEN_DATA_DIR=./data KITCHEN_BACKUP_RECIPIENTS=./backup-recipients.txt KITCHEN_BACKUP_OUTBOX=<outbox> ./scripts/backup-bundle.sh >> ./data/backups/bundle.log 2>&1'
+   7 * * * * cd /home/prakash/homelab/kitchenplanner && setpriv --reuid=999 --regid=999 --clear-groups sh -c 'KITCHEN_DATA_DIR=./data KITCHEN_BACKUP_RECIPIENTS=./backup-recipients.txt KITCHEN_BACKUP_OUTBOX=/srv/kitchenplanner/outbox ./scripts/backup-bundle.sh >> ./data/backups/bundle.log 2>&1'
+   12 * * * * cd /home/prakash/homelab/kitchenplanner && ./scripts/upload-outbox.sh >> ./data/backups/upload.log 2>&1
    ```
    (minute 7, so it doesn't start on the same minute as Avantage's run. uid 999 owns the outbox, so `--clear-groups` is fine.)
 5. Record the actual outbox path, OneDrive remote and folder here, under this heading, with the date.
+
+### Recorded 2026-12-08 13:45 IST — what is actually set up, and what the plan above got wrong
+
+| | |
+|---|---|
+| Outbox | `/srv/kitchenplanner/outbox` (uid 999, group `prakash`, mode 2750) |
+| Uploader | clinic-finance's pinned `rclone/rclone:1.68.2` image, run one-shot by `scripts/upload-outbox.sh` |
+| rclone config | `/home/prakash/clinic-finance-data/secrets/rclone/rclone.conf` (inside the clinic-finance gocryptfs vault) |
+| OneDrive remote | `onedrive:` |
+| OneDrive folder | `KitchenPlannerBackups` (created 2026-12-08 08:15 UTC, write access proved) |
+| Mode | **`rclone copy`, not `sync`** |
+
+**There is no Avantage uploader on Predator.** Steps 1-4 above were written assuming one. Avantage is uid/gid 2901, has only `avantage.service` and `avantage-push.service`, no timer and no outbox; its off-site design (its own OPERATIONS 10.2) runs the *Windows* OneDrive client on each clinic PC and never touches Predator. The only rclone on this host belongs to **clinic-finance**, and it is not a folder-sync job at all — it runs `rclone serve restic onedrive:ClinicFinanceBackups --append-only` plus a pull loop, as uid 1000. So there was no "uploader's group" (it is just `prakash`) and no rclone job to add a folder to.
+
+**Why a one-shot container instead of extending clinic-finance's rclone service.** That service's compose records decision D-67: "rclone: the OneDrive token (secrets/rclone/) and the queue folder. Nothing else." Adding a kitchen mount would widen it, and recreating the container would briefly drop the restic endpoint its `backup` service depends on. Running the same pinned image on demand reuses the same token and remote without editing another service, and a failure lands in `data/backups/upload.log` instead of in clinic-finance's log.
+
+**Why `copy` and not `sync`.** `sync` would mirror the outbox, so anything that deleted or encrypted bundles on Predator — ransomware, a bug in the retention code — would delete the off-site copies on the next run. `copy` makes the off-site set append-only from Predator's side, which is the same reasoning behind clinic-finance's `--append-only` restic repo. The cost is that OneDrive accumulates every bundle while the local outbox is pruned to ~70; prune OneDrive by hand if it ever matters.
+
+**Shared failure mode to know about:** the rclone token lives inside the clinic-finance gocryptfs vault (`/srv/clinic-finance/vault` → `/home/prakash/clinic-finance-data`). **While that vault is locked, kitchen bundles are still made and still land in the outbox, but nothing reaches OneDrive.** `upload-outbox.sh` exits non-zero and says so in `upload.log` rather than failing silently. Reusing Avantage's/finance's key and token was PK's choice (2026-12-08); the same age private key therefore decrypts both the kitchen bundles and the clinic backups.
+
+**Still to do** (needs root, and PK's key): install `age` (`sudo apt-get install -y age` — not installed as of this entry, so no bundle has been made yet), put the age public key in `backup-recipients.txt`, create the outbox, run one backup by hand, prove the restore, then add the two cron lines and remove the old 3 AM `backup.sh` line.
 
 ---
 
