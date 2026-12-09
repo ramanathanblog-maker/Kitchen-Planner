@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-09 16:36 IST
+last_updated: 2026-12-09 22:22 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -41,6 +41,10 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   storage mode, so cards 1b/1c were handed to PK to paste (not yet confirmed); 1d reminder not added.
 
 ## In progress
+- 2026-12-09 22:22 IST — One-click disaster restore: design agreed with PK (passphrase-wrapped age
+  key; encrypted-only Syncthing copy to Supertower; kitchen `.env`, OneDrive token and Syncthing identity
+  inside an encrypted config bundle; merge to `main` + tag). Nothing built yet. Design and open
+  questions: ROADMAP.md, "One-click disaster restore".
 - 2026-12-09 16:36 IST — Backup leftovers (PK): shred `~/kitchen-backup-key.txt` once the private
   key is confirmed in the password manager; delete the old plaintext dailies in `data/backups/`
   (`rp-/ps-/system-DATE.db`, `kitchen-2026-07-18.db`) as root. Untracked `backup-recipients.txt.save`
