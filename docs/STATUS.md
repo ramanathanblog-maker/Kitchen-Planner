@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-08 17:50 IST
+last_updated: 2026-12-09 16:36 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -8,6 +8,10 @@ After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older Jul
 OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lost.
 
 ## Working
+- 2026-12-09 16:36 IST — Off-site backups re-checked, nothing changed: hourly bundles at :07 into
+  `/srv/kitchenplanner/outbox`, hourly `rclone copy` at :12 to `onedrive:KitchenPlannerBackups`, every
+  run OK through 10:12 UTC today. The 3 AM `backup.sh` job last ran 2026-12-08 03:00 UTC. The HA
+  `kitchen.yaml` copies match apart from one inline comment.
 - 2026-12-08 17:50 IST — **Hourly encrypted off-site backups are running.** Root's crontab makes a
   bundle at minute 7 as uid 999 (`backup-bundle.sh`, age-encrypted to the kitchen's own key);
   prakash's crontab copies the outbox `/srv/kitchenplanner/outbox` to `onedrive:KitchenPlannerBackups`
@@ -37,6 +41,10 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   storage mode, so cards 1b/1c were handed to PK to paste (not yet confirmed); 1d reminder not added.
 
 ## In progress
+- 2026-12-09 16:36 IST — Backup leftovers (PK): shred `~/kitchen-backup-key.txt` once the private
+  key is confirmed in the password manager; delete the old plaintext dailies in `data/backups/`
+  (`rp-/ps-/system-DATE.db`, `kitchen-2026-07-18.db`) as root. Untracked `backup-recipients.txt.save`
+  (an editor backup of the public key file) sits in the repo root and isn't gitignored. Don't commit it.
 - 2026-12-08 17:50 IST — [done, see Working] Off-site backups proven end to end; only the cron lines were left. First
   bundle `kitchen-20261208T0835Z.tar.age` (522,552 bytes) made as uid 999, copied to
   `onedrive:KitchenPlannerBackups` and checksum-verified there (0 differences). Restore drill into a
