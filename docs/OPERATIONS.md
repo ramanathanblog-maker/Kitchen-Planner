@@ -32,7 +32,7 @@ Added 2026-12-08 (PK: "the entire app with its data must be stored securely in t
 |---|---|
 | **GitHub** (`ramanathanblog-maker/Kitchen-Planner`, branch `main`) | code, pictures, migrations, these docs, the compose block (`docker-compose.snippet.yml`), the HA sensors file (`ha/packages/kitchen.yaml`), the HA card YAML (`docs/HOME_ASSISTANT.md` 1b/1c) |
 | **OneDrive** (newest `kitchen-*.tar.age`, see next section) | both households' databases (all plans, meals, rules, history, imports, shopping, special days, settings), `system.db`, the households' photos, an edited dish list |
-| **PK's password manager** | the **age private key** (the one shared with Avantage), the **HA long-lived token** ("Kitchen Planner"), the Microsoft/OneDrive and GitHub logins |
+| **PK's password manager** | the **Kitchen Planner age private key** (its own key, not Avantage's — see "Recorded 2026-12-08" below), the **HA long-lived token** ("Kitchen Planner"), the Microsoft/OneDrive and GitHub logins |
 
 Nothing else is needed: the root cron line, the `/home/prakash` ACL and the uploader are rebuilt from the steps below.
 
@@ -42,12 +42,11 @@ Nothing else is needed: the root cron line, the `/home/prakash` ACL and the uplo
    mkdir -p ~/homelab && cd ~/homelab && git clone https://github.com/ramanathanblog-maker/Kitchen-Planner.git kitchenplanner
    ```
    Add the `kitchen-planner:` block from `kitchenplanner/docker-compose.snippet.yml` to `~/homelab/docker-compose.yml` (with the other services' blocks, which their own repos/runbooks restore).
-3. **Newest bundle from OneDrive:** sign rclone in once (`rclone config`, the same OneDrive remote Avantage uses), then list and fetch the newest kitchen bundle:
+3. **Newest bundle from OneDrive:** sign rclone in to your OneDrive once (`rclone config`, a remote named `onedrive`; on the old Predator the sign-in lived in clinic-finance's vault, which is gone with the drive), then list and fetch the newest kitchen bundle from the `KitchenPlannerBackups` folder:
    ```bash
-   rclone lsf <remote>:<kitchen folder> | sort | tail -3
-   rclone copy <remote>:<kitchen folder>/kitchen-YYYYMMDDTHHMMZ.tar.age ~/restore/
+   rclone lsf onedrive:KitchenPlannerBackups | sort | tail -3
+   rclone copy onedrive:KitchenPlannerBackups/kitchen-YYYYMMDDTHHMMZ.tar.age ~/restore/
    ```
-   (The exact remote and folder names are recorded under "Hourly encrypted off-site backups → On Predator".)
 4. **Key, only for the restore:** paste the age private key from the password manager into a file, `chmod 600 ~/restore/owner.key`.
 5. **Restore** (app not running yet; as root so the files end up owned by the container's user, uid 999):
    ```bash
@@ -62,7 +61,7 @@ Nothing else is needed: the root cron line, the `/home/prakash` ACL and the uplo
    ```
    `migration` must equal what step 5 printed (or be newer, if GitHub has newer code: the app migrates forward on start). Open the app on a phone: Week shows the plans, Kitchen → Recent changes shows the history, Special days shows "Synced …".
 8. **Home Assistant side:** copy `kitchenplanner/ha/packages/kitchen.yaml` into HA's `packages/` folder, `check_config`, restart HA; paste the cards from `docs/HOME_ASSISTANT.md` 1b/1c into the Kitchen dashboard if HA's own restore didn't bring them back.
-9. **Backups again:** redo "Hourly encrypted off-site backups → On Predator" (ACL, root cron, outbox, uploader) and confirm a new bundle reaches OneDrive within the hour. Until then nothing new is protected.
+9. **Backups again:** redo "Hourly encrypted off-site backups → On Predator" (ACL, root cron, outbox, uploader — the uploader needs an rclone sign-in again) and confirm a new bundle reaches OneDrive within the hour. Until then nothing new is protected.
 
 **Rehearsal, 2026-12-08 (dev container, synthetic data, not Predator):** app running and being written to during the backup; bundle encrypted (age header, no plaintext SQLite inside); wiped; restored onto an empty "new drive" folder with the private key; RP 6 plans / 6 history entries / 1 shopping item and PS 0/0/0, migration `017_ha_rules_real_feed.sql` on both, before and after; photo served; app healthy on the restored data. Also refused: restore while the app was up, a wrong key, a damaged bundle (existing data untouched each time). **The rehearsal found two real bugs**, both fixed before anything was deployed: the manifest read the migration from a non-existent column and silently wrote "none" (so the restore check compared "none" with "none"), and a row-count mismatch on restore was printed but did not fail. Automated as `test/backup-bundle.test.js` (skips where `sqlite3`/`age` are missing).
 
