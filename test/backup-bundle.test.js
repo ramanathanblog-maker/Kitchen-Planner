@@ -163,3 +163,44 @@ test('retention: every bundle of 48 h, newest of each of 14 days, newest of each
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+// The kitchen's own direct OneDrive upload (PK 2026-12-10), tested against a
+// local rclone remote standing in for OneDrive.
+const RCLONE = have('rclone') ? {} : { skip: 'needs rclone' };
+test('upload: copies bundles + restore key, confirms arrival, trims > KEEP_REMOTE_DAYS, writes status; refuses finance\'s token', RCLONE, () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-upload-'));
+  try {
+    const outbox = path.join(dir, 'outbox');
+    const remote = path.join(dir, 'remote');
+    const conf = path.join(dir, 'conf');
+    for (const d of [outbox, remote, conf]) fs.mkdirSync(d);
+    fs.writeFileSync(path.join(conf, 'rclone.conf'), '[kitchen-onedrive]\ntype = local\n', { mode: 0o600 });
+    fs.writeFileSync(path.join(outbox, 'kitchen-20991201T0107Z.tar.age'), Buffer.alloc(5000, 1));
+    fs.writeFileSync(path.join(outbox, 'kitchen-20991201T0207Z.tar.age'), Buffer.alloc(7000, 2));
+    fs.writeFileSync(path.join(outbox, 'restore-key.age'), 'wrapped');
+    fs.writeFileSync(path.join(outbox, 'notes.txt'), 'not mine to upload');
+    const old = path.join(remote, 'kitchen-20990101T0007Z.tar.age');
+    fs.writeFileSync(old, 'old');
+    fs.utimesSync(old, new Date('2099-01-01'), new Date(Date.now() - 200 * 864e5));
+    const status = path.join(dir, 'status.json');
+    const env = { ...process.env, RCLONE_RUNNER: 'host', RCLONE_CONF_DIR: conf, KITCHEN_BACKUP_OUTBOX: outbox, ONEDRIVE_PATH: `kitchen-onedrive:${remote}`, STATUS_FILE: status };
+
+    const r = run('upload-outbox.sh', [], env);
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(fs.readdirSync(remote).sort(), ['kitchen-20991201T0107Z.tar.age', 'kitchen-20991201T0207Z.tar.age', 'restore-key.age'], 'old one trimmed, notes.txt not uploaded');
+    const s = JSON.parse(fs.readFileSync(status, 'utf8'));
+    assert.equal(s.ok, true);
+    assert.equal(s.newest_confirmed, 'kitchen-20991201T0207Z.tar.age');
+    assert.equal(s.remote_count, 2);
+    assert.equal(s.trimmed, 1);
+
+    const bad = run('upload-outbox.sh', [], { ...env, RCLONE_CONF_DIR: '/home/prakash/clinic-finance-data/secrets/rclone' });
+    assert.notEqual(bad.status, 0);
+    assert.match(bad.stderr, /finance-only/);
+    const s2 = JSON.parse(fs.readFileSync(status, 'utf8'));
+    assert.equal(s2.ok, false);
+    assert.equal(s2.last_success_utc, s.last_success_utc, 'last good upload time kept');
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

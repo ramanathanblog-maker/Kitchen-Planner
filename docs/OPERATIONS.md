@@ -69,7 +69,7 @@ Nothing else is needed: the root cron line, the `/home/prakash` ACL and the uplo
 
 ## Hourly encrypted off-site backups
 
-> **2026-12-10 06:30 IST — OneDrive upload retired.** The minute-12 `upload-outbox.sh` job used clinic-finance's rclone image and OneDrive token, which are for finance's own container only (finance D-67). The script now refuses that config. **PK: remove the minute-12 line from prakash's crontab.** Until Syncthing → Supertower is running (docs/HOMELAB_BACKUP_PATTERN.md), the kitchen bundles exist only on Predator (`data/backups/bundles`, `/srv/kitchenplanner/outbox`) plus what is already in `onedrive:KitchenPlannerBackups`.
+> **2026-12-10 06:46 IST — the kitchen's own direct OneDrive upload** (PK: an independent off-site route next to Syncthing → Supertower, which counts as the same copy as OneDrive). From 2026-12-08 to 12-10 the upload borrowed clinic-finance's rclone token; that was finance-only and is retired — `upload-outbox.sh` refuses it. The new upload uses a **kitchen-only** rclone sign-in. Setup: "Kitchen's own OneDrive upload" below.
 
 Added 2026-12-08, matching Avantage on the same host (PK chose: same age key, same OneDrive uploader, kitchen bundles in their own folder).
 
@@ -100,6 +100,36 @@ Added 2026-12-08, matching Avantage on the same host (PK chose: same age key, sa
 
    **Why the upload is prakash's job and not root's:** it needs the clinic-finance rclone token, which prakash owns (mode 600) inside a gocryptfs mount, plus docker access, which prakash has through the `docker` group. That is the exact identity the 2026-12-08 upload was tested with. Root would have to read that token through a FUSE mount owned by uid 1000 — probably fine, untested, and it needs no privilege it cannot already get. Least privilege and the tested path agree here.
 5. Record the actual outbox path, OneDrive remote and folder here, under this heading, with the date.
+
+### Kitchen's own OneDrive upload (2026-12-10)
+
+`scripts/upload-outbox.sh`, hourly at :12 in **prakash's** crontab: `rclone copy` of the outbox (bundles + `restore-key.age`) to OneDrive, then it **confirms the newest bundle arrived with the same size**, trims bundles older than 120 days on OneDrive (OneDrive's recycle bin keeps them ~30 days more), and writes `/srv/kitchenplanner/status/upload-status.json` (`ok`, `last_success_utc`, `newest_confirmed`, `remote_count`, `error`) for the app and Home Assistant. It runs a pinned public rclone image one-shot, as prakash, with only the kitchen's config folder and the outbox (read-only) mounted. Tested against a local stand-in for OneDrive (`test/backup-bundle.test.js`).
+
+**Which Microsoft account:** a **separate free Microsoft account just for backups** makes this copy independent of your main account too (a compromised main account can't touch it). Kitchen bundles with the 120-day trim need roughly 1–2 GB, inside the free 5 GB. Using your main OneDrive works too, but then it shares that one risk with Supertower's copy.
+
+**Setup on Predator (PK):**
+1. Kitchen-only rclone config, mode 600, owned by prakash, outside the repo and the data folder:
+   ```bash
+   install -d -m 700 ~/.config/kitchenplanner-rclone
+   ```
+2. Sign in once. Predator has no browser, so authorise on Supertower (install rclone there, or use its portable .exe) and paste the result on Predator:
+   - on **Supertower**: `rclone authorize "onedrive"` → a browser opens → sign in with the backup Microsoft account → copy the token text it prints.
+   - on **Predator**: `RCLONE_CONFIG=~/.config/kitchenplanner-rclone/rclone.conf rclone config` (host rclone, or `docker run --rm -it -v ~/.config/kitchenplanner-rclone:/config/rclone -e RCLONE_CONFIG=/config/rclone/rclone.conf --user $(id -u):$(id -g) rclone/rclone:1.68.2 config`) → *n* new remote, name **`kitchen-onedrive`**, type `onedrive`, leave client id/secret empty, *n* to auto config, paste the token, choose *OneDrive Personal*, accept the drive.
+   - `chmod 600 ~/.config/kitchenplanner-rclone/rclone.conf`
+3. Status folder the uploader can write and the app can read:
+   ```bash
+   sudo install -d -o prakash -g prakash -m 0755 /srv/kitchenplanner/status
+   ```
+4. One run by hand, then check OneDrive and the status file:
+   ```bash
+   cd ~/homelab/kitchenplanner && RCLONE_CONF_DIR=$HOME/.config/kitchenplanner-rclone ./scripts/upload-outbox.sh && cat /srv/kitchenplanner/status/upload-status.json
+   ```
+   Expect `"ok": true` and `newest_confirmed` = the newest file in `/srv/kitchenplanner/outbox`; the `KitchenPlannerBackups` folder appears in the backup account's OneDrive.
+5. prakash's crontab (`crontab -e`) — replaces the old minute-12 line:
+   ```
+   12 * * * * cd /home/prakash/homelab/kitchenplanner && RCLONE_CONF_DIR=/home/prakash/.config/kitchenplanner-rclone ./scripts/upload-outbox.sh >> /home/prakash/kitchen-upload.log 2>&1
+   ```
+6. In the password manager: the backup Microsoft account's login. (The rclone token can always be recreated by signing in again.)
 
 ### Recorded 2026-12-08 13:45 IST — what is actually set up, and what the plan above got wrong
 

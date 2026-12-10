@@ -70,7 +70,7 @@ when it meets the same promise:
 | App | Format | How often | Direct OneDrive upload |
 |---|---|---|---|
 | clinic-finance | restic repository (encrypted, write-once, `restic check`; recovery passphrase = a second restic key stored with the backups; restic `locks/` excluded from Syncthing) | every 5 minutes (PK's 5–15 min for the books) | **yes**, own rclone container + finance-only token |
-| kitchen planner | `homelab-backup/2` tar.age bundles | hourly | PK to decide (own token, or Supertower only) |
+| kitchen planner | `homelab-backup/2` tar.age bundles | hourly | **yes** (PK 2026-12-10), own kitchen-only rclone sign-in, arrival confirmed, 120-day trim; ideally a separate backup-only Microsoft account |
 | Avantage | *(its session to report)* | | |
 
 ## 3. The bundle (format `homelab-backup/2`)
