@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-10 06:46 IST
+last_updated: 2026-12-11 04:44 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -8,6 +8,17 @@ After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older Jul
 OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lost.
 
 ## Working
+- 2026-12-11 04:44 IST — **Post-deploy cleanup done (PK).** Deleted `~/homelab/kitchenplanner-july`
+  (26M, the July code and data kept as the rollback) and `~/kp-predeploy-2026-12-02` (1.6M,
+  the pre-swap `kitchen.db` snapshot). The conditions were met first: the new build had run 8 days
+  healthy, and backups had run from the new folder since 12-03 (hourly bundles since 12-08). Nothing
+  referenced either folder (compose, crontabs, container mounts, Syncthing, systemd). The July
+  code is on `origin/main` `b2958f5`. Its Handover/Query docs are identical to the copies in `docs/`,
+  and its old STATUS/ROADMAP items were already carried here. **A rollback to the July build is no
+  longer possible.** The 12-02 `kitchen.db` snapshot no longer exists as a file. Its data lives
+  on in `rp.db`, minus the blank-date Amavasai row that `010` deleted on purpose.
+  `~/homelab/docker-compose.yml.bak-20261202-1733` (the July compose) was kept. It is harmless,
+  and without the July folder it is only a historical record.
 - 2026-12-09 16:36 IST — Off-site backups re-checked, nothing changed: hourly bundles at :07 into
   `/srv/kitchenplanner/outbox`, hourly `rclone copy` at :12 to `onedrive:KitchenPlannerBackups`, every
   run OK through 10:12 UTC today. The 3 AM `backup.sh` job last ran 2026-12-08 03:00 UTC. The HA
@@ -82,6 +93,7 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   after the ACL fix below. Syncthing container restarted and now mounts the new docs/. Still to
   confirm: the folder is resumed in the GUI, the root crontab line passes the preflight, step 7
   phone click-through. Then: step 9 Home Assistant, and cleanup after a week.
+  [2026-12-11 04:44 IST: cleanup done, see Working.]
 - 2026-12-02 23:14 IST — `claude/jolly-euler-4hnvx9` fast-forwarded into `main` (PK). The live checkout
   stays on the branch name; it's the same commit as `main`.
 
