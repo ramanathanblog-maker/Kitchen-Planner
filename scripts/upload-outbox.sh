@@ -1,6 +1,7 @@
 #!/bin/sh
 # scripts/upload-outbox.sh — copies the encrypted kitchen bundles from the outbox
-# to OneDrive, reusing clinic-finance's rclone image and its OneDrive token
+# to OneDrive. ORIGINALLY (2026-12-08 → 12-10) reused clinic-finance's rclone
+# image and its OneDrive token; that is retired — see below
 # (PK 2026-12-08: "same rclone/OneDrive uploader as Avantage" — Avantage has no
 # uploader on Predator, so clinic-finance's is the one that exists).
 #
@@ -26,8 +27,19 @@
 #   ONEDRIVE_PATH          default onedrive:KitchenPlannerBackups
 set -eu
 
+# RETIRED 2026-12-10: clinic-finance's OneDrive token is for finance's own
+# rclone container only (finance decision D-67, restated by the finance
+# session). This script no longer defaults to it and refuses any config inside
+# clinic-finance's data. Remove the minute-12 line from prakash's crontab.
+# Off-site copies come from Syncthing → Supertower (docs/HOMELAB_BACKUP_PATTERN.md)
+# and, if PK wants an independent direct route, a kitchen-only rclone sign-in
+# passed in RCLONE_CONF_DIR.
 OUTBOX="${KITCHEN_BACKUP_OUTBOX:-/srv/kitchenplanner/outbox}"
-CONF_DIR="${RCLONE_CONF_DIR:-/home/prakash/clinic-finance-data/secrets/rclone}"
+CONF_DIR="${RCLONE_CONF_DIR:-}"
+[ -n "$CONF_DIR" ] || { echo "upload-outbox: retired — no RCLONE_CONF_DIR given (clinic-finance's token may not be used)" >&2; exit 1; }
+case "$CONF_DIR" in
+  *clinic-finance*) echo "upload-outbox: refusing clinic-finance's rclone config ($CONF_DIR) — it is finance-only" >&2; exit 1 ;;
+esac
 DEST="${ONEDRIVE_PATH:-onedrive:KitchenPlannerBackups}"
 IMAGE="rclone/rclone:1.68.2@sha256:74c51b8817e5431bd6d7ed27cb2a50d8ee78d77f6807b72a41ef6f898845942b"
 

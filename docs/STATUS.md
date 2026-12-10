@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-09 22:22 IST
+last_updated: 2026-12-10 06:30 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -110,6 +110,12 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   `ha/packages/kitchen.yaml` now in git, OPERATIONS.md "Rebuild Predator from scratch" + "Hourly
   encrypted off-site backups". Rehearsed with synthetic data (2 bugs found and fixed). **Needs on
   Predator:** the setup in OPERATIONS.md → "On Predator", then confirm a bundle reaches OneDrive.
+
+- 2026-12-10 06:30 IST — **Kitchen OneDrive upload retired** at finance's request: it borrowed clinic-finance's
+  rclone image + token (finance-only, D-67). `upload-outbox.sh` now refuses that config. PK to
+  remove the minute-12 line from prakash's crontab. Off-site gap until Syncthing → Supertower is
+  live (or PK chooses a kitchen-only rclone sign-in). Shared spec v1.1 adds Supertower versioning,
+  "Always keep on this device", and that Supertower + OneDrive are one copy, not two.
 
 ## Deferred
 - 2026-12-02 23:00 IST — Real-data rehearsal on a side port (3011): skipped by PK; relying on

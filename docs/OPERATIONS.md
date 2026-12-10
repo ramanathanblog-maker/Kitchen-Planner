@@ -69,6 +69,8 @@ Nothing else is needed: the root cron line, the `/home/prakash` ACL and the uplo
 
 ## Hourly encrypted off-site backups
 
+> **2026-12-10 06:30 IST — OneDrive upload retired.** The minute-12 `upload-outbox.sh` job used clinic-finance's rclone image and OneDrive token, which are for finance's own container only (finance D-67). The script now refuses that config. **PK: remove the minute-12 line from prakash's crontab.** Until Syncthing → Supertower is running (docs/HOMELAB_BACKUP_PATTERN.md), the kitchen bundles exist only on Predator (`data/backups/bundles`, `/srv/kitchenplanner/outbox`) plus what is already in `onedrive:KitchenPlannerBackups`.
+
 Added 2026-12-08, matching Avantage on the same host (PK chose: same age key, same OneDrive uploader, kitchen bundles in their own folder).
 
 - **What:** `scripts/backup-bundle.sh` makes one bundle per run, `kitchen-YYYYMMDDTHHMMZ.tar.age`: every `data/*.db` (SQLite online backup, safe while the app writes, each `PRAGMA integrity_check`ed), `data/photos/`, any edited dish list, a `MANIFEST` (time, git commit, per-database migration and row count of every table) and `SHA256SUMS`. Encrypted with `age` to the **public** key before it is written anywhere; the plaintext exists only in a private temp folder that is removed on exit. It refuses to run without a key rather than write an unencrypted backup.

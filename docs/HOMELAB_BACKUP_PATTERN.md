@@ -1,6 +1,6 @@
 # Homelab disaster recovery — the shared pattern
 
-v1.0 — 2026-12-09. Written once (kitchen planner session) for every app on
+v1.1 — 2026-12-10 (finance session's review folded in: §2, §2a). v1.0 — 2026-12-09. Written once (kitchen planner session) for every app on
 Predator; each app's own session builds its part. PK's goal, in his words:
 "from any disaster, I should be able to download the release from GitHub →
 download the backup from OneDrive / Supertower → enter passphrase → be back
@@ -20,7 +20,7 @@ passphrase are enough to bring the app back so it looks, feels and works as
 before the failure: same data and history, same settings and secrets, same
 address, backups running again. Nothing else is needed from the old machine.
 
-## 2. Where backups live (three independent copies)
+## 2. Where backups live (Predator, Supertower, OneDrive — and which copies are really independent)
 
 ```
 Predator  /srv/backups/<app>/            app writes bundles here (hourly), keeps 48 h + 14 daily + 8 weekly
@@ -41,11 +41,37 @@ OneDrive    HomelabBackups/predator/<app>/
 - Bundle names are unique (UTC time), written as `.part` and renamed, so
   Syncthing never ships half a file and no file is ever modified after it
   appears.
-- **No rclone and no cloud token on Predator**: OneDrive is Supertower's job.
-  (This also removes the "nothing uploads until a vault is unlocked after a
-  reboot" problem.)
+- **Supertower's folder gets Syncthing *staggered file versioning*** as well as
+  Ignore Delete: Ignore Delete stops deletions, but a *modified* file (e.g.
+  ransomware-encrypted on Predator) would otherwise sync over the good copy.
+  Versioning keeps the old one. (Bundles are never modified legitimately, so
+  any version kept there is a warning sign.)
+- **On Supertower, set that OneDrive folder to "Always keep on this device"**,
+  so the files are really on Supertower's disk, not cloud placeholders.
+- **Supertower + OneDrive count as ONE copy, not two.** The Windows OneDrive
+  app syncs both ways: ransomware or a delete on Supertower, or a compromised
+  Microsoft account, reaches both. OneDrive's own version history / recycle
+  bin (about 30 days) is the only cushion. An app that needs a truly
+  independent second copy adds a **direct upload with its own, app-only rclone
+  sign-in** (finance does, see §2a).
+- **Never share another app's cloud token.** Each app's credentials are read
+  only by that app. (The kitchen planner briefly borrowed finance's rclone
+  token, 2026-12-08 → 12-10; retired.)
 - Ownership on Predator: `/srv/backups/<app>` owned by the app's container user,
   group = the Syncthing user's group, mode `2750`; files `0640`.
+
+## 2a. Agreed differences per app
+
+Shared and non-negotiable: §2's `/srv/backups/<app>` layout in the one
+Syncthing folder, §5's passphrase-wrapped key idea, §6's in-app restore rules
+(incl. Tailscale-or-local), §7, §8. Each app may differ in format and cadence
+when it meets the same promise:
+
+| App | Format | How often | Direct OneDrive upload |
+|---|---|---|---|
+| clinic-finance | restic repository (encrypted, write-once, `restic check`; recovery passphrase = a second restic key stored with the backups; restic `locks/` excluded from Syncthing) | every 5 minutes (PK's 5–15 min for the books) | **yes**, own rclone container + finance-only token |
+| kitchen planner | `homelab-backup/2` tar.age bundles | hourly | PK to decide (own token, or Supertower only) |
+| Avantage | *(its session to report)* | | |
 
 ## 3. The bundle (format `homelab-backup/2`)
 
