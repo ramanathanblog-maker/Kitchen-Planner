@@ -111,3 +111,12 @@ If a change affects any of the following, update documentation before staging co
 After changing a service's code, restart its process/container and verify the change is
 actually served (`/health` or equivalent) before reporting done. Stale processes have
 repeatedly caused false bug reports.
+
+---
+
+## Branch tracking (BRANCHES.md)
+
+- Read `BRANCHES.md` (repo root) at the start of each session.
+- Keep it current yourself: when a new thread of work starts, add it (labels A, B, B1, B1a …) and note which branch we left; mark each open, parked or done.
+- When a branch finishes, mark it done and suggest which parked branch to return to.
+- End each reply with a short "Open branches" list.
