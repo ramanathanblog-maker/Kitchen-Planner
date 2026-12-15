@@ -14,6 +14,11 @@ const PORT = process.env.KITCHEN_PORT || 3010;
 // this is safe to run against rp.db's existing data on every boot — see
 // seed/load.js's header comment). Plus system.db for cross-household user/
 // login data (Phase 6c: now read by the Cloudflare Access identity path).
+// Settings and secrets live in data/config/settings.json so backups carry
+// them; copy any that are still only in the environment (.env) into it.
+const adopted = require('./src/data/settings').adoptEnvironment();
+if (adopted.length) console.log(`settings: copied ${adopted.join(', ')} from the environment into data/config/settings.json`);
+
 const dbByHousehold = {};
 for (const key of HOUSEHOLDS) {
   const db = openDb(householdDbPath(key));

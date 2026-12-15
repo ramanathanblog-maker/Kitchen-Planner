@@ -171,8 +171,9 @@ function createApp(dbByHousehold, systemDb, opts = {}) {
   // -- in that state this is a no-op for every request, including every
   // pre-6c test's createApp({ rp: db }) single-argument call, since systemDb
   // is never dereferenced when disabled.
-  const cfAccessTeamDomain = opts.cfAccessTeamDomain ?? process.env.CF_ACCESS_TEAM_DOMAIN;
-  const cfAccessAud = opts.cfAccessAud ?? process.env.CF_ACCESS_AUD;
+  const settings = require('./data/settings');
+  const cfAccessTeamDomain = opts.cfAccessTeamDomain ?? (settings.get('cf_access.team_domain') || undefined);
+  const cfAccessAud = opts.cfAccessAud ?? (settings.get('cf_access.aud') || undefined);
   const cfAccessJwks =
     opts.cfAccessJwks ??
     (cfAccessTeamDomain ? createRemoteJWKSet(new URL(`https://${cfAccessTeamDomain}.cloudflareaccess.com/cdn-cgi/access/certs`)) : null);
@@ -231,8 +232,8 @@ function createApp(dbByHousehold, systemDb, opts = {}) {
   // boot from KITCHEN_KIOSK_HOUSEHOLD (falls back to 'rp' if unset/invalid) --
   // deliberately no per-request household resolution, unaffected by any
   // X-Household header, ?household= query param, or editor cookie/identity.
-  const kioskHousehold = HOUSEHOLDS.includes(process.env.KITCHEN_KIOSK_HOUSEHOLD)
-    ? process.env.KITCHEN_KIOSK_HOUSEHOLD
+  const kioskHousehold = HOUSEHOLDS.includes(settings.get('kiosk_household'))
+    ? settings.get('kiosk_household')
     : 'rp';
   const kioskDb = dbByHousehold[kioskHousehold];
   app.get('/display', (req, res) => {

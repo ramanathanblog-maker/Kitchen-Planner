@@ -15,10 +15,13 @@ const { addDays, todayStr } = require('./dates');
 
 const WINDOW_DAYS = 60;
 
+// Settings live in data/config/settings.json (restored with every backup);
+// an environment variable still wins (src/data/settings.js).
 function config() {
-  const url = (process.env.KITCHEN_HA_URL || '').replace(/\/+$/, '');
-  const token = process.env.KITCHEN_HA_TOKEN || '';
-  const calendar = process.env.KITCHEN_HA_CALENDAR || 'calendar.tmilll_kamakoti_drik_panchangam';
+  const settings = require('./settings');
+  const url = settings.get('ha.url').replace(/\/+$/, '');
+  const token = settings.get('ha.token');
+  const calendar = settings.get('ha.calendar') || 'calendar.tmilll_kamakoti_drik_panchangam';
   return { url, token, calendar, enabled: Boolean(url && token) };
 }
 
