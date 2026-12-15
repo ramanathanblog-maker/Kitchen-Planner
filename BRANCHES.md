@@ -5,7 +5,7 @@ last_updated: 2026-12-15
 Status: **open** = being worked on or waiting on someone · **parked** = set aside, to come back to · **done**.
 "Waiting on PK" marks what needs PK, on Predator, Supertower or as a decision.
 
-**Current:** D6d done (first GitHub release v2026.12.15). Back to D6f — PK's switch-over on Predator, now deploying release v2026.12.15. Also waiting: D2 (OneDrive upload setup).
+**Current:** D6d1 — PK publishes release v2026.12.15 on GitHub; then D6f, the switch-over on Predator deploying that release. Also waiting: D2 (OneDrive upload setup).
 
 - **A. Kitchen Planner redesign** — done
   - A1. Steps 1–8: design system, one-tap planning, Today/Week/Shopping, kids swap, What goes with what, automatic Tamil names, Kitchen admin, import + rules from history + dish-list editor, docs — done
@@ -38,7 +38,8 @@ Status: **open** = being worked on or waiting on someone · **parked** = set asi
     - D6a. Settings and secrets into the app's data (`data/config/settings.json`) — done
     - D6b. Backups inside the app (hourly :07), passphrase-wrapped `restore-key.age` — done
     - D6c. In-app restore: Welcome on a new install, Backups page, safety backup, version guard, Tailscale-or-local passphrase — done
-    - D6d. `scripts/restore.sh` (command line, asks the passphrase) — done; GitHub releases (first: v2026.12.15; `release` on /health and in backups) — done
+    - D6d. `scripts/restore.sh` — done; release support (`release` on /health and in backups, CHANGELOG.md, runbook) — done
+      - D6d1. Publish release v2026.12.15 on GitHub (sessions may not create releases or push tags) — open, waiting on PK
     - D6e. Browser drill: back up → brand-new install → Welcome → restore — done (dev); on Predator = D6f step 8
     - D6f. Switch-over on Predator (OPERATIONS.md "In-app backups — switch-over" steps 1–9; first real image build with `age`) — open, waiting on PK
 - **E. Import PS's archive, then look at Rules from history** — parked (optional, PK)
