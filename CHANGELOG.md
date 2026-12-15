@@ -6,7 +6,7 @@ One entry per GitHub release (tag `vYYYY.MM.DD`), newest first. The same text is
 
 First tagged release of the Kitchen Planner. It covers the December 2026 redesign, the Home Assistant links and in-app backup and restore. Predator ran the redesign from the branch since 2 Dec; from here on each deploy is a tagged release.
 
-## What's in it
+### What's in it
 
 - **Redesign (Dec 2026):** one-tap planning with a Friday auto-draft; Today, Week and Shopping rebuilt; "Kids want something else"; "What goes with what"; automatic Tamil names; Kitchen admin; past-meal import, rules from history and the in-app dish-list editor (PK). Watercolour pictures for all 76 ingredients and 38 dish styles, and a new app icon.
 - **Home Assistant:** a dashboard card (`ha/packages/kitchen.yaml`); special days from HA's panchangam calendar (Amavasai keeps onion and garlic off the menu; Pournami, Ekadasi, Pradosham, Sashti, Krithigai and Sankatahara Chaturthi show as labels); today's tithi on Today.
@@ -17,7 +17,7 @@ First tagged release of the Kitchen Planner. It covers the December 2026 redesig
   - **Before any change:** every restore is checked first and makes a safety backup.
 - **Ops:** clean shutdown (no more 10-second kill); settings and secrets live in `data/config/`; `/health` reports `release`.
 
-## Deploying this release on Predator
+### Deploying this release on Predator
 
 Follow `docs/OPERATIONS.md`:
 - **Releases:** check out `v2026.12.15` and build with `RELEASE` exported.
@@ -25,7 +25,7 @@ Follow `docs/OPERATIONS.md`:
 
 Afterwards `curl -s localhost:3010/health` shows `"release":"v2026.12.15"` and migration `017_ha_rules_real_feed.sql`.
 
-## After a disaster
+### After a disaster
 
 `docs/OPERATIONS.md` → "Rebuild Predator from scratch":
 1. Clone this tag.
