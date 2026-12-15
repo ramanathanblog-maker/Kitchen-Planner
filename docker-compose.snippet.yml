@@ -17,6 +17,7 @@
       args:
         GIT_COMMIT: ${GIT_COMMIT:-unknown}
         BUILD_TIME: ${BUILD_TIME:-unknown}
+        RELEASE: ${RELEASE:-unknown}
     container_name: kitchen-planner
     restart: unless-stopped
     ports:

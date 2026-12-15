@@ -78,7 +78,7 @@ async function stageRestore(bundlePath, identity) {
     const known = { main: newestKnown(MIGRATIONS_DIR), system: newestKnown(SYSTEM_MIGRATIONS_DIR) };
     const dbs = fs.readdirSync(path.join(stage, 'data')).filter((f) => f.endsWith('.db'));
     if (!dbs.length) throw new RestoreError('The backup holds no databases.');
-    const summary = { created: manifest.created_utc, git: manifest.git_commit, households: {} };
+    const summary = { created: manifest.created_utc, git: manifest.git_commit, release: manifest.release || 'unknown', households: {} };
     for (const f of dbs) {
       const key = f.replace(/\.db$/, '');
       const facts = dbFacts(path.join(stage, 'data', f));

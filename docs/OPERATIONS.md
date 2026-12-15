@@ -29,7 +29,7 @@ This is the single ops runbook (CLAUDE.md A4: exactly one OPERATIONS.md, updated
 **Since 2026-12-15 the restore is inside the app** (Kitchen → Backups, and a Welcome screen on a brand-new install). Short version, the details follow:
 
 1. New drive: Ubuntu, Docker (Compose ≥ 2.24), git, Tailscale; same LAN address `192.168.78.187` (DHCP reservation).
-2. `cd ~/homelab && git clone https://github.com/ramanathanblog-maker/Kitchen-Planner.git kitchenplanner`, add the `kitchen-planner:` block from `kitchenplanner/docker-compose.snippet.yml`, and make its folders: `sudo install -d -o 999 -g prakash -m 2750 /srv/backups/kitchenplanner && sudo install -d -o prakash -g prakash -m 0755 /srv/kitchenplanner/status`.
+2. `cd ~/homelab && git clone --branch <newest release, e.g. v2026.12.15> https://github.com/ramanathanblog-maker/Kitchen-Planner.git kitchenplanner`, add the `kitchen-planner:` block from `kitchenplanner/docker-compose.snippet.yml`, and make its folders: `sudo install -d -o 999 -g prakash -m 2750 /srv/backups/kitchenplanner && sudo install -d -o prakash -g prakash -m 0755 /srv/kitchenplanner/status`.
 3. `docker compose up -d --build kitchen-planner`.
 4. On any device, from OneDrive (`KitchenPlannerBackups`) or Supertower: download the newest `kitchen-….tar.age` **and** `restore-key.age`.
 5. Open **http://100.67.73.122:3010** with Tailscale on (the passphrase is refused over plain home Wi-Fi) → pick PK → **Welcome** → choose both files → passphrase → **Restore**. The app checks everything, restores both kitchens, settings (HA token included) and photos, restarts, and shows what it restored.
@@ -50,8 +50,9 @@ Nothing else is needed: the root cron line, the `/home/prakash` ACL and the uplo
 1. **New drive:** install Ubuntu Server, Docker (with Compose ≥ 2.24), `git`, `sqlite3`, `age`, `rclone`, `curl`. Same user `prakash`, same LAN address `192.168.78.187` (DHCP reservation) so Home Assistant and phones keep working.
 2. **Code:**
    ```bash
-   mkdir -p ~/homelab && cd ~/homelab && git clone https://github.com/ramanathanblog-maker/Kitchen-Planner.git kitchenplanner
+   mkdir -p ~/homelab && cd ~/homelab && git clone --branch vYYYY.MM.DD https://github.com/ramanathanblog-maker/Kitchen-Planner.git kitchenplanner
    ```
+   (`vYYYY.MM.DD` = the newest release on GitHub → Releases, or at least the release named in the backup's MANIFEST.)
    Add the `kitchen-planner:` block from `kitchenplanner/docker-compose.snippet.yml` to `~/homelab/docker-compose.yml` (with the other services' blocks, which their own repos/runbooks restore).
 3. **Newest bundle from OneDrive:** sign rclone in to your OneDrive once (`rclone config`, a remote named `onedrive`; on the old Predator the sign-in lived in clinic-finance's vault, which is gone with the drive), then list and fetch the newest kitchen bundle from the `KitchenPlannerBackups` folder:
    ```bash
@@ -78,6 +79,21 @@ Nothing else is needed: the root cron line, the `/home/prakash` ACL and the uplo
 
 ---
 
+## Releases (2026-12-15)
+
+Every deploy to Predator is a **GitHub release** of `ramanathanblog-maker/Kitchen-Planner`: a tag named `vYYYY.MM.DD` (a second one that day: `vYYYY.MM.DD-2`), release notes saying what changed and anything PK must do on Predator, and three files attached — `restore.sh`, `restore-bundle.sh` and `docker-compose.snippet.yml` — so a rebuild after a disaster starts from a named release, not "the newest commit on some branch".
+
+- The image knows its release: build with `RELEASE` exported (below); `/health` shows `release`, and every backup's MANIFEST records it, so a restore can tell which release to install first.
+- **Deploy a release on Predator:**
+  ```bash
+  cd ~/homelab && git -C kitchenplanner fetch --tags && git -C kitchenplanner checkout vYYYY.MM.DD
+  export GIT_COMMIT=$(git -C kitchenplanner rev-parse --short HEAD) BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) RELEASE=$(git -C kitchenplanner describe --tags --exact-match 2>/dev/null || echo untagged)
+  docker compose up -d --build kitchen-planner && curl -s localhost:3010/health
+  ```
+  `/health` must show that `release`. (Until the shared compose block has the `RELEASE` build arg from `docker-compose.snippet.yml`, it shows `unknown`.)
+- **Make a release** (the dev session does this after the tests pass, when PK says to deploy): tag the commit, write the notes, attach the three files. Releases are never edited after Predator runs them; a fix is a new release.
+- **After a disaster:** GitHub → Releases → newest → its tag is what to clone (`git clone --branch vYYYY.MM.DD …`); the attached `restore.sh` works without the app.
+
 ## In-app backups — switch-over from the host cron (2026-12-15)
 
 The app now makes its own hourly bundles (at :07) once the key is set up on **Kitchen → Backups**: same format and checks as `scripts/backup-bundle.sh`, plus the settings and secrets (`data/config/`), written to `/srv/backups/kitchenplanner` (the app's folder in the shared Syncthing folder, `docs/HOMELAB_BACKUP_PATTERN.md`). The private key is kept only as `restore-key.age`, wrapped with PK's passphrase, next to the bundles. The image now contains `age`.
@@ -85,8 +101,8 @@ The app now makes its own hourly bundles (at :07) once the key is set up on **Ki
 **Steps on Predator (PK), in order:**
 1. Pull: `cd ~/homelab/kitchenplanner && git pull --ff-only`.
 2. The new folder: `sudo install -d -o 999 -g prakash -m 2750 /srv/backups/kitchenplanner`.
-3. Merge into the shared compose block from `docker-compose.snippet.yml`: the two new `volumes:` lines (`/srv/backups/kitchenplanner:/app/backups`, `/srv/kitchenplanner/status:/app/backup-status:ro`) and the two new `environment:` lines (`KITCHEN_BACKUP_DIR`, `KITCHEN_UPLOAD_STATUS`). Keep a dated `.bak`.
-4. Rebuild: `export GIT_COMMIT=$(git -C kitchenplanner rev-parse --short HEAD) BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) && docker compose up -d --build kitchen-planner`. Check `docker compose logs --tail 20 kitchen-planner`: `settings: copied ha.token … into data/config/settings.json` (once) and `listening on :3010`; `docker compose exec kitchen-planner age --version` prints a version.
+3. Merge into the shared compose block from `docker-compose.snippet.yml`: the new `RELEASE` build arg, the two new `volumes:` lines (`/srv/backups/kitchenplanner:/app/backups`, `/srv/kitchenplanner/status:/app/backup-status:ro`) and the two new `environment:` lines (`KITCHEN_BACKUP_DIR`, `KITCHEN_UPLOAD_STATUS`). Keep a dated `.bak`.
+4. Rebuild the release (see "Releases"): `git -C kitchenplanner fetch --tags && git -C kitchenplanner checkout v2026.12.15`, then `export GIT_COMMIT=$(git -C kitchenplanner rev-parse --short HEAD) BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) RELEASE=$(git -C kitchenplanner describe --tags --exact-match 2>/dev/null || echo untagged) && docker compose up -d --build kitchen-planner`; with the snippet's `RELEASE` build arg merged (step 3), `/health` shows `"release":"v2026.12.15"`. Check `docker compose logs --tail 20 kitchen-planner`: `settings: copied ha.token … into data/config/settings.json` (once) and `listening on :3010`; `docker compose exec kitchen-planner age --version` prints a version.
 5. On a phone or laptop **with Tailscale on**, open `http://100.67.73.122:3010` → Kitchen → **Backups** → *Set up backups*: open **"Keep using the key the current backups were made with"** and paste the kitchen private key from the password manager (so old and new bundles share one key), type the passphrase twice → **Turn backups on** → **Back up now**. A restore point appears.
    - From home Wi-Fi (`192.168.78.187:3010`) the page must say the passphrase is only accepted over Tailscale — check that it does.
 6. Point the OneDrive uploader at the new folder: in prakash's crontab, the `upload-outbox.sh` line gets `KITCHEN_BACKUP_OUTBOX=/srv/backups/kitchenplanner` in front of `RCLONE_CONF_DIR=…`. It now also uploads `restore-key.age`. After the next :12, Kitchen → Backups shows "OneDrive: confirmed …".

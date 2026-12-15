@@ -222,6 +222,7 @@ function createApp(dbByHousehold, systemDb, opts = {}) {
         taxonomy_version: taxonomyVersion ? taxonomyVersion.value : null,
         taxonomy_json_sha256: taxonomySha256 ? taxonomySha256.value : null,
         git_commit: process.env.GIT_COMMIT || 'unknown',
+        release: process.env.RELEASE || 'unknown',
         built_at: process.env.BUILD_TIME || 'unknown',
       });
     } catch (err) {

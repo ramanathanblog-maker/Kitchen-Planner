@@ -138,7 +138,7 @@ async function createBundle(dbs, { prefix = 'kitchen-', time = new Date() } = {}
       fs.chmodSync(work, 0o700);
       const stage = path.join(work, 'bundle');
       fs.mkdirSync(path.join(stage, 'data'), { recursive: true });
-      const manifest = [`format=${FORMAT}`, 'app=kitchenplanner', `created_utc=${stamp(time).slice(0, 13)}Z`, `git_commit=${process.env.GIT_COMMIT || 'unknown'}`];
+      const manifest = [`format=${FORMAT}`, 'app=kitchenplanner', `created_utc=${stamp(time).slice(0, 13)}Z`, `git_commit=${process.env.GIT_COMMIT || 'unknown'}`, `release=${process.env.RELEASE || 'unknown'}`];
       for (const [file, db] of Object.entries(dbs).sort()) {
         const dest = path.join(stage, 'data', file);
         await db.backup(dest);

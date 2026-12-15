@@ -10,8 +10,13 @@ FROM node:20-slim
 # plain `docker build .` with no args still succeeds.
 ARG GIT_COMMIT=unknown
 ARG BUILD_TIME=unknown
+# The GitHub release this image was built from (e.g. v2026.12.15), or
+# "untagged" — see OPERATIONS.md "Releases". Shown on /health and written into
+# every backup, so a restore knows which release to install first.
+ARG RELEASE=unknown
 ENV GIT_COMMIT=${GIT_COMMIT}
 ENV BUILD_TIME=${BUILD_TIME}
+ENV RELEASE=${RELEASE}
 
 ENV NODE_ENV=production
 WORKDIR /app

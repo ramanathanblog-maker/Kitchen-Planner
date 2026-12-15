@@ -92,11 +92,14 @@ test('GET /health reports the real GIT_COMMIT/BUILD_TIME env var values when set
   try {
     process.env.GIT_COMMIT = 'abc1234';
     process.env.BUILD_TIME = '2026-07-18T12:00:00Z';
+    process.env.RELEASE = 'v2026.12.15';
     const res = await fetch(`${ctx.base}/health`);
     const body = await res.json();
     assert.equal(body.git_commit, 'abc1234');
     assert.equal(body.built_at, '2026-07-18T12:00:00Z');
+    assert.equal(body.release, 'v2026.12.15');
   } finally {
+    delete process.env.RELEASE;
     delete process.env.GIT_COMMIT;
     delete process.env.BUILD_TIME;
     await ctx.close();
