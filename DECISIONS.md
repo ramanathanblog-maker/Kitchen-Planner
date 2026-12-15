@@ -263,3 +263,17 @@ PK (relayed from the Avantage session, then confirmed here): the whole app and i
 - **`rclone copy`, not `sync`.** `sync` would mirror deletions, so ransomware or a retention bug on Predator would also remove the off-site copies. `copy` keeps the off-site set append-only from Predator's side — the same reasoning as clinic-finance's `--append-only` restic repo. OneDrive therefore accumulates bundles while the local outbox is pruned to ~70.
 - **The shared key cuts both ways:** one age private key now opens both the kitchen bundles and the clinic backups. PK accepted this when choosing the same key.
 - **2026-12-08 14:10 IST — the kitchen gets its own age key after all, reversing "same age key".** Avantage's Predator `.env` had no `BACKUP_RECIPIENT` (empty by default from `new-site-env.mjs`), so there was nothing on this host to share; Avantage's real keys belong to the Windows clinic sites. The deciding reason is the restore drill: it needs the **private** key in a file on Predator, while Avantage's own design keeps that key in the password manager and off this unencrypted disk. Sharing the key would have forced a choice between never rehearsing the kitchen restore and putting the patient-backup key on this disk every time we did. Separate keys also rotate independently and bound a leak to one domain. The OneDrive token stays shared, as PK chose.
+
+---
+
+## 2026-12-15 — In-app backup and restore (D6)
+
+PK: "go ahead with the in-app backup and restore" (pattern: docs/HOMELAB_BACKUP_PATTERN.md).
+
+- **The app makes the bundles itself** (hourly at :07, same format as `backup-bundle.sh` so older bundles and the shell restore keep working); the host cron, setpriv and ACL go away after the switch-over. Plaintext only in a private work folder inside `data/`, never in the Syncthing-watched backup folder; bundles appear via a Syncthing-ignored temp name and a rename.
+- **Settings and secrets live in `data/config/settings.json`** (0600), so a restore brings the HA token back; env vars still win; `.env` values are copied in once on start.
+- **Passphrase, not key file:** the `age` CLI only reads passphrases from a terminal, so the app implements age's own passphrase format (scrypt + ChaCha20-Poly1305) in plain Node crypto — no dependency — and the tests check it both ways against the real `age`. `restore-key.age` therefore also opens with plain `age -d` on any machine.
+- **Restore safety:** PK only; passphrase only over Tailscale or on Predator (client address check, configurable); verify checksums, integrity, row counts and a **version guard** (migration newer than the running code → refuse) before anything changes; automatic "before restore" bundle; replaced files moved aside, never deleted; the app restarts (Docker brings it back) and shows a report. An older bundle without settings never wipes the current ones.
+- **First run:** a brand-new install opens on *Welcome* (restore or start fresh) instead of an empty Today.
+- **Rehearsed in a real browser** (two instances under a restart loop standing in for Docker): set up → back up → brand-new install → Welcome → upload backup + key → wrong passphrase refused → restore → app restarted on the restored data, counts identical. Tests caught two real bugs on the way (a tar/age exit race that read as "decryption failed"; `-wal`/`-shm` side files in bundles), and a false "wrong passphrase" for a memory error, all fixed.
+

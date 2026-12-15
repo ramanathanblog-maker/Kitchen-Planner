@@ -51,6 +51,7 @@ const { photoPageRouter, photoApiRouter } = require('./routes/photos');
 const { pageRouter: historyPageRouter, importApiRouter, miningApiRouter } = require('./routes/history');
 const { dishListPageRouter, dishListApiRouter } = require('./routes/dishList');
 const { syncAll } = require('./data/haSync');
+const { backupsRouter, maintenance, firstRunRedirect } = require('./routes/backups');
 const { resolveEditor } = require('./routes/editor');
 
 // Builds the full route tree for one household's db -- everything that used to
@@ -161,6 +162,10 @@ function buildHouseholdRoutes(db) {
 // Cloudflare one; production always uses env vars and the real remote JWKS.
 function createApp(dbByHousehold, systemDb, opts = {}) {
   const app = express();
+  // In-app restore (2026-12-15): while files are swapped and the app restarts,
+  // every request gets "Restoring… back in a minute".
+  const backupState = { restoring: false };
+  app.use(maintenance(backupState));
   app.use(express.static(path.join(__dirname, '..', 'public')));
   // An archive or the whole dish list is bigger than express's 100 kB default.
   app.use(['/api/import', '/api/dish-list'], express.json({ limit: '5mb' }));
@@ -257,6 +262,15 @@ function createApp(dbByHousehold, systemDb, opts = {}) {
   app.use('/kitchen/dish-list', pageErrorHandler);
   app.use('/api/dish-list', dishListApiRouter(dbByHousehold));
   app.use('/api/dish-list', errorHandler);
+
+  // Backups page, first-run Welcome, backup/restore API (PK only).
+  app.use(backupsRouter({
+    dbByHousehold,
+    systemDb,
+    state: backupState,
+    onRestart: opts.onRestart || (() => setTimeout(() => process.exit(0), 800)), // Docker restarts it on the restored data
+  }));
+  if (opts.firstRun) app.use(firstRunRedirect(dbByHousehold));
 
   // Special days from Home Assistant: "Sync now" (PK only). Same sync the
   // background job runs every 6 h, for every household.

@@ -1,11 +1,11 @@
 # BRANCHES — threads of work
 
-last_updated: 2026-12-13 (seeded from the work so far)
+last_updated: 2026-12-15
 
 Status: **open** = being worked on or waiting on someone · **parked** = set aside, to come back to · **done**.
 "Waiting on PK" marks what needs PK, on Predator, Supertower or as a decision.
 
-**Current:** D2 (Kitchen's own OneDrive upload: PK finishing the setup on Predator).
+**Current:** D6 — in-app backup and restore built; waiting on PK's switch-over on Predator (D6f). Left from: D2 (OneDrive upload setup, still waiting on PK).
 
 - **A. Kitchen Planner redesign** — done
   - A1. Steps 1–8: design system, one-tap planning, Today/Week/Shopping, kids swap, What goes with what, automatic Tamil names, Kitchen admin, import + rules from history + dish-list editor, docs — done
@@ -34,11 +34,12 @@ Status: **open** = being worked on or waiting on someone · **parked** = set asi
   - D4. Shared homelab backup pattern (`docs/HOMELAB_BACKUP_PATTERN.md` v1.1), sent to the other app sessions — done
     - D4a. Paste the pattern into the "Build the Avantage phone app on Predator" session (couldn't be messaged) — open, waiting on PK
   - D5. Host setup: Syncthing Predator → Supertower (`/srv/backups`, Receive Only + ignoreDelete + versioning), HA's own backups — parked, waiting on PK to name an owner session
-  - D6. Kitchen's part of the pattern — parked, waiting on PK's "go"
-    - D6a. Settings and secrets into the app's data (out of `.env`)
-    - D6b. Backups inside the app, passphrase-wrapped `restore-key.age`, retire the host cron
-    - D6c. In-app restore: first-run "Restore from a backup", PK's Backups page, safety backup, version guard, Tailscale-or-local passphrase
-    - D6d. `restore.sh` + a GitHub release on each deploy
-    - D6e. Full drill: fresh machine, restore through the browser from OneDrive
+  - D6. Kitchen's part of the pattern (in-app backup and restore) — open, built 2026-12-15, waiting on PK
+    - D6a. Settings and secrets into the app's data (`data/config/settings.json`) — done
+    - D6b. Backups inside the app (hourly :07), passphrase-wrapped `restore-key.age` — done
+    - D6c. In-app restore: Welcome on a new install, Backups page, safety backup, version guard, Tailscale-or-local passphrase — done
+    - D6d. `scripts/restore.sh` (command line, asks the passphrase) — done; GitHub release on each deploy — open
+    - D6e. Browser drill: back up → brand-new install → Welcome → restore — done (dev); on Predator = D6f step 8
+    - D6f. Switch-over on Predator (OPERATIONS.md "In-app backups — switch-over" steps 1–9; first real image build with `age`) — open, waiting on PK
 - **E. Import PS's archive, then look at Rules from history** — parked (optional, PK)
 - **F. Two weeks of real use, then review Recent changes for the next round of fixes** — parked (starts once B4 is done)

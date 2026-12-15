@@ -27,13 +27,13 @@
 # Env:
 #   RCLONE_CONF_DIR        (required) folder holding the kitchen's rclone.conf
 #   ONEDRIVE_PATH          default kitchen-onedrive:KitchenPlannerBackups
-#   KITCHEN_BACKUP_OUTBOX  default /srv/kitchenplanner/outbox
+#   KITCHEN_BACKUP_OUTBOX  default /srv/backups/kitchenplanner (the in-app backup folder)
 #   STATUS_FILE            default /srv/kitchenplanner/status/upload-status.json
 #   KEEP_REMOTE_DAYS       default 120
 #   RCLONE_RUNNER          docker (default) | host
 set -eu
 
-OUTBOX="${KITCHEN_BACKUP_OUTBOX:-/srv/kitchenplanner/outbox}"
+OUTBOX="${KITCHEN_BACKUP_OUTBOX:-/srv/backups/kitchenplanner}"
 CONF_DIR="${RCLONE_CONF_DIR:-}"
 DEST="${ONEDRIVE_PATH:-kitchen-onedrive:KitchenPlannerBackups}"
 STATUS_FILE="${STATUS_FILE:-/srv/kitchenplanner/status/upload-status.json}"

@@ -16,6 +16,12 @@ ENV BUILD_TIME=${BUILD_TIME}
 ENV NODE_ENV=production
 WORKDIR /app
 
+# age: the app encrypts its own backups (Kitchen → Backups, 2026-12-15).
+# tar is already in the base image.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends age \
+    && rm -rf /var/lib/apt/lists/*
+
 COPY package.json package-lock.json* ./
 RUN npm ci --omit=dev
 

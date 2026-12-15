@@ -26,6 +26,17 @@ This is the single ops runbook (CLAUDE.md A4: exactly one OPERATIONS.md, updated
 
 ## Rebuild Predator from scratch (disaster recovery)
 
+**Since 2026-12-15 the restore is inside the app** (Kitchen → Backups, and a Welcome screen on a brand-new install). Short version, the details follow:
+
+1. New drive: Ubuntu, Docker (Compose ≥ 2.24), git, Tailscale; same LAN address `192.168.78.187` (DHCP reservation).
+2. `cd ~/homelab && git clone https://github.com/ramanathanblog-maker/Kitchen-Planner.git kitchenplanner`, add the `kitchen-planner:` block from `kitchenplanner/docker-compose.snippet.yml`, and make its folders: `sudo install -d -o 999 -g prakash -m 2750 /srv/backups/kitchenplanner && sudo install -d -o prakash -g prakash -m 0755 /srv/kitchenplanner/status`.
+3. `docker compose up -d --build kitchen-planner`.
+4. On any device, from OneDrive (`KitchenPlannerBackups`) or Supertower: download the newest `kitchen-….tar.age` **and** `restore-key.age`.
+5. Open **http://100.67.73.122:3010** with Tailscale on (the passphrase is refused over plain home Wi-Fi) → pick PK → **Welcome** → choose both files → passphrase → **Restore**. The app checks everything, restores both kitchens, settings (HA token included) and photos, restarts, and shows what it restored.
+6. Backups resume by themselves (the key came back with the data). Re-do the OneDrive uploader's sign-in (section "Kitchen's own OneDrive upload") and HA's side (`ha/packages/kitchen.yaml`).
+
+The command-line way below (`scripts/restore.sh`, which asks for the passphrase) is for when the app itself won't start, and for drills.
+
 Added 2026-12-08 (PK: "the entire app with its data must be stored securely in the backup … I must be able to restore the entire history … onto my replacement drive"). Rehearsed end to end with synthetic data on 2026-12-08 (see below). Everything the planner needs comes from three places:
 
 | From | What |
@@ -66,6 +77,24 @@ Nothing else is needed: the root cron line, the `/home/prakash` ACL and the uplo
 **Rehearsal, 2026-12-08 (dev container, synthetic data, not Predator):** app running and being written to during the backup; bundle encrypted (age header, no plaintext SQLite inside); wiped; restored onto an empty "new drive" folder with the private key; RP 6 plans / 6 history entries / 1 shopping item and PS 0/0/0, migration `017_ha_rules_real_feed.sql` on both, before and after; photo served; app healthy on the restored data. Also refused: restore while the app was up, a wrong key, a damaged bundle (existing data untouched each time). **The rehearsal found two real bugs**, both fixed before anything was deployed: the manifest read the migration from a non-existent column and silently wrote "none" (so the restore check compared "none" with "none"), and a row-count mismatch on restore was printed but did not fail. Automated as `test/backup-bundle.test.js` (skips where `sqlite3`/`age` are missing).
 
 ---
+
+## In-app backups — switch-over from the host cron (2026-12-15)
+
+The app now makes its own hourly bundles (at :07) once the key is set up on **Kitchen → Backups**: same format and checks as `scripts/backup-bundle.sh`, plus the settings and secrets (`data/config/`), written to `/srv/backups/kitchenplanner` (the app's folder in the shared Syncthing folder, `docs/HOMELAB_BACKUP_PATTERN.md`). The private key is kept only as `restore-key.age`, wrapped with PK's passphrase, next to the bundles. The image now contains `age`.
+
+**Steps on Predator (PK), in order:**
+1. Pull: `cd ~/homelab/kitchenplanner && git pull --ff-only`.
+2. The new folder: `sudo install -d -o 999 -g prakash -m 2750 /srv/backups/kitchenplanner`.
+3. Merge into the shared compose block from `docker-compose.snippet.yml`: the two new `volumes:` lines (`/srv/backups/kitchenplanner:/app/backups`, `/srv/kitchenplanner/status:/app/backup-status:ro`) and the two new `environment:` lines (`KITCHEN_BACKUP_DIR`, `KITCHEN_UPLOAD_STATUS`). Keep a dated `.bak`.
+4. Rebuild: `export GIT_COMMIT=$(git -C kitchenplanner rev-parse --short HEAD) BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) && docker compose up -d --build kitchen-planner`. Check `docker compose logs --tail 20 kitchen-planner`: `settings: copied ha.token … into data/config/settings.json` (once) and `listening on :3010`; `docker compose exec kitchen-planner age --version` prints a version.
+5. On a phone or laptop **with Tailscale on**, open `http://100.67.73.122:3010` → Kitchen → **Backups** → *Set up backups*: open **"Keep using the key the current backups were made with"** and paste the kitchen private key from the password manager (so old and new bundles share one key), type the passphrase twice → **Turn backups on** → **Back up now**. A restore point appears.
+   - From home Wi-Fi (`192.168.78.187:3010`) the page must say the passphrase is only accepted over Tailscale — check that it does.
+6. Point the OneDrive uploader at the new folder: in prakash's crontab, the `upload-outbox.sh` line gets `KITCHEN_BACKUP_OUTBOX=/srv/backups/kitchenplanner` in front of `RCLONE_CONF_DIR=…`. It now also uploads `restore-key.age`. After the next :12, Kitchen → Backups shows "OneDrive: confirmed …".
+7. Remove root's minute-7 `backup-bundle.sh` line (`sudo crontab -e`) once step 5's bundle exists.
+8. Optional drill on the real data, at a quiet moment: Backups → **Restore** on the newest restore point → passphrase. It makes a "before restore" bundle first, restores, restarts (~1 min) and shows the counts.
+9. Then: `shred -u ~/kitchen-backup-key.txt` (the key is in the password manager and, wrapped, in `restore-key.age`); keep `/srv/kitchenplanner/outbox` until OneDrive shows the new bundles, then it can go.
+
+If Tailscale requests are refused too, the container sees another source address: set `KITCHEN_SECURE_NETS` (comma-separated CIDRs) in the compose block — but never include `192.168.78.0/24`.
 
 ## Hourly encrypted off-site backups
 

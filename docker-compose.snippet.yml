@@ -23,6 +23,13 @@
       - "${KITCHEN_PORT:-3010}:3010"
     volumes:
       - ./kitchenplanner/data:/app/data
+      # In-app backups (2026-12-15): encrypted bundles + restore-key.age go
+      # here — the app's folder inside the shared Syncthing folder
+      # /srv/backups (docs/HOMELAB_BACKUP_PATTERN.md), which the OneDrive
+      # uploader also reads. Owned by uid 999, mode 2750.
+      - /srv/backups/kitchenplanner:/app/backups
+      # The uploader's report, shown on Kitchen → Backups (read-only).
+      - /srv/kitchenplanner/status:/app/backup-status:ro
     # Secrets only (KITCHEN_HA_TOKEN): ~/homelab/kitchenplanner/.env, chmod 600,
     # git- and docker-ignored. `required: false` (Compose ≥ 2.24) lets the app
     # start without it — Special days sync then stays off.
@@ -31,6 +38,8 @@
         required: false
     environment:
       - NODE_ENV=production
+      - KITCHEN_BACKUP_DIR=/app/backups
+      - KITCHEN_UPLOAD_STATUS=/app/backup-status/upload-status.json
       # Special days from Home Assistant (2026-12): HA runs on Predator with
       # host networking; the container reaches it on the LAN address.
       - KITCHEN_HA_URL=http://192.168.78.187:8123

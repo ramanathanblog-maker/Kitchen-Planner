@@ -5,6 +5,7 @@ const { HOUSEHOLDS, householdDbPath, systemDbPath } = require('./src/db/househol
 const { createApp } = require('./src/app');
 const { startAutoDraft } = require('./src/jobs/autoDraft');
 const { startHaSync } = require('./src/data/haSync');
+const { startBackupSchedule } = require('./src/backup/bundle');
 const { startTithiRefresh } = require('./src/data/haTithi');
 
 const PORT = process.env.KITCHEN_PORT || 3010;
@@ -28,7 +29,8 @@ for (const key of HOUSEHOLDS) {
 const systemDb = openDb(systemDbPath());
 migrate(systemDb, SYSTEM_MIGRATIONS_DIR);
 
-const app = createApp(dbByHousehold, systemDb);
+// firstRun: a brand-new install opens on the Welcome screen (restore or start fresh).
+const app = createApp(dbByHousehold, systemDb, { firstRun: true });
 
 if (require.main === module) {
   const server = app.listen(PORT, () => {
@@ -38,6 +40,10 @@ if (require.main === module) {
   const draftTimer = startAutoDraft(dbByHousehold);
   // Special days from Home Assistant (no-op until KITCHEN_HA_URL/TOKEN are set).
   const haTimer = startHaSync(dbByHousehold);
+  // In-app encrypted backups, hourly at :07, once set up on Kitchen → Backups.
+  const backupTimer = startBackupSchedule(() => Object.fromEntries(
+    [...Object.values(dbByHousehold), systemDb].map((db) => [require('node:path').basename(db.name), db])
+  ));
   // Today's tithi for the Today page (HA's sensor.panchangam_tithis, every 10 min).
   const tithiTimer = startTithiRefresh();
 
@@ -52,6 +58,7 @@ if (require.main === module) {
     console.log(`${signal}: shutting down`);
     clearInterval(draftTimer);
     clearInterval(haTimer);
+    clearInterval(backupTimer);
     clearInterval(tithiTimer);
     setTimeout(() => process.exit(1), 8000).unref();
     server.close(() => {

@@ -1,6 +1,6 @@
 # STATUS — kitchenplanner (December 2026 redeploy folder)
 
-last_updated: 2026-12-11 04:44 IST
+last_updated: 2026-12-15 23:28 IST
 
 Created in `~/homelab/kitchenplanner-new` (clone of `claude/jolly-euler-4hnvx9` @ 2bced23).
 After the runbook swap this folder becomes `~/homelab/kitchenplanner`. Older July-era docs
@@ -133,6 +133,12 @@ OPERATIONS.md v2.0 is to be followed. Their open items are carried below, not lo
   rclone sign-in. `upload-outbox.sh` rewritten: copy, confirm arrival, 120-day trim, status file.
   **Needs PK on Predator:** OPERATIONS.md → "Kitchen's own OneDrive upload" steps 1–6. Until then
   new bundles stay on Predator only.
+
+- 2026-12-15 23:28 IST — **In-app backup and restore built (D6)**: Kitchen → Backups (status, back up now,
+  restore points, set up the key), Welcome on a brand-new install, settings + HA token in
+  `data/config/`, passphrase-wrapped `restore-key.age`, `scripts/restore.sh`. Rehearsed in a browser
+  end to end. **Needs PK on Predator:** OPERATIONS.md → "In-app backups — switch-over" steps 1–9.
+  The Docker image build (now with `age`) is first verified there (no Docker daemon in the dev box).
 
 ## Deferred
 - 2026-12-02 23:00 IST — Real-data rehearsal on a side port (3011): skipped by PK; relying on
