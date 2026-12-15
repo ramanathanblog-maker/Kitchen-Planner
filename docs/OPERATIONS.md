@@ -91,7 +91,7 @@ Every deploy to Predator is a **GitHub release** of `ramanathanblog-maker/Kitche
   docker compose up -d --build kitchen-planner && curl -s localhost:3010/health
   ```
   `/health` must show that `release`. (Until the shared compose block has the `RELEASE` build arg from `docker-compose.snippet.yml`, it shows `unknown`.)
-- **Make a release** (the dev session does this after the tests pass, when PK says to deploy): tag the commit, write the notes, attach the three files. Releases are never edited after Predator runs them; a fix is a new release.
+- **Make a release** (after the tests pass, when PK says to deploy): the dev session adds the entry to `CHANGELOG.md`, commits and tags the commit `vYYYY.MM.DD`; PK publishes it on GitHub (Releases → Draft a new release → choose the tag → paste the CHANGELOG entry → attach the three files → Publish), because Claude sessions here may not create GitHub releases. Releases are never edited after Predator runs them; a fix is a new release.
 - **After a disaster:** GitHub → Releases → newest → its tag is what to clone (`git clone --branch vYYYY.MM.DD …`); the attached `restore.sh` works without the app.
 
 ## In-app backups — switch-over from the host cron (2026-12-15)
