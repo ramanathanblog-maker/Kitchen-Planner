@@ -43,7 +43,7 @@ const RESTORE_JS = `
 `;
 
 function secureNote(secure) {
-  return secure ? '' : `<p class="notice" style="margin:0 0 var(--s-4)">Setting up the key and restoring need your passphrase, which is only accepted over Tailscale or on Predator itself — not over home Wi-Fi. Open <strong>${TAILSCALE_URL}</strong> with Tailscale on.</p>`;
+  return secure ? '' : `<p class="notice" style="margin:0 0 var(--s-4)">Setting up the key and restoring need your passphrase, which is only accepted over Tailscale — not over home Wi-Fi. Open <strong>${TAILSCALE_URL}</strong> with Tailscale on.</p>`;
 }
 
 function renderBackups({ status, editor, secure }) {
@@ -93,15 +93,19 @@ function renderBackups({ status, editor, secure }) {
 
     ${secureNote(secure)}
 
-    <details class="rule" ${status.configured ? '' : 'open'}><summary><span class="rule__title" style="font-weight:650">${status.configured ? 'Change the key or passphrase' : 'Set up backups'}</span>${ICONS.chevron}</summary>
+    <details class="rule" ${status.configured ? '' : 'open'}><summary><span class="rule__title" style="font-weight:650">${status.configured ? 'Change the passphrase' : 'Set up backups'}</span>${ICONS.chevron}</summary>
       <div class="rule__body">
-        <p class="small" style="margin-top:0">Choose a long passphrase — five or six random words — and keep it in your password manager <strong>and on paper</strong>. Without it no backup can be opened, by anyone.</p>
-        <label class="field"><span class="field__label">Passphrase</span><input class="input" type="password" autocomplete="new-password" x-model="pass1"></label>
+        <p class="small" style="margin-top:0">Choose a long passphrase — five or six random words — and keep it in your password manager <strong>and on paper</strong>. Without it no backup can be opened, by anyone.${status.configured ? ' Changing it keeps the same key, so every existing backup opens with the new passphrase.' : ''}</p>
+        ${status.restoreKey ? '<label class="field"><span class="field__label">Current passphrase</span><input class="input" type="password" autocomplete="current-password" x-model="current"></label>' : ''}
+        <label class="field"><span class="field__label">${status.configured ? 'New passphrase' : 'Passphrase'}</span><input class="input" type="password" autocomplete="new-password" x-model="pass1"></label>
         <label class="field"><span class="field__label">Same again</span><input class="input" type="password" autocomplete="new-password" x-model="pass2"></label>
-        <details style="margin:var(--s-2) 0"><summary class="small muted">Keep using the key the current backups were made with</summary>
-          <label class="field" style="margin-top:var(--s-2)"><span class="field__label">Current private key (AGE-SECRET-KEY-1…)</span><textarea class="input input--mono" rows="2" x-model="existing" autocomplete="off" spellcheck="false"></textarea></label>
-          <p class="hint">Without it, a new key is made: older backups then still need the old key, kept in your password manager.</p>
-        </details>
+        ${status.restoreKey ? `<details style="margin:var(--s-2) 0"><summary class="small muted">Make a brand-new key (only if the key may have leaked)</summary>
+          <label class="check" style="margin-top:var(--s-2)"><input type="checkbox" x-model="newKey"> Make a new key</label>
+          <p class="hint">The old key is kept as restore-key-&lt;date&gt;.age next to the backups. Older backups open with that file and the <strong>current</strong> passphrase — keep a note of it.</p>
+        </details>` : `<details style="margin:var(--s-2) 0"><summary class="small muted">Keep using a key made earlier on the command line</summary>
+          <label class="field" style="margin-top:var(--s-2)"><span class="field__label">That private key (AGE-SECRET-KEY-1…)</span><textarea class="input input--mono" rows="2" x-model="existing" autocomplete="off" spellcheck="false"></textarea></label>
+          <p class="hint">Without it a new key is made. Bundles made by the old host script then still need that old key.</p>
+        </details>`}
         <button class="btn btn-primary" :disabled="busy || !secure" @click="setKey()">${status.configured ? 'Save new key' : 'Turn backups on'}</button>
       </div></details>
 
@@ -136,7 +140,7 @@ function renderBackups({ status, editor, secure }) {
     ${RESTORE_JS}
     function backupsView(d) {
       return {
-        secure: d.secure, busy: false, pass1: '', pass2: '', existing: '', file: null, keyFile: null, chosen: undefined, passphrase: '', message: '',
+        secure: d.secure, busy: false, current: '', pass1: '', pass2: '', existing: '', newKey: false, file: null, keyFile: null, chosen: undefined, passphrase: '', message: '',
         label(name) { const m = name.match(/(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})/); return m ? m[3] + '/' + m[2] + ' ' + m[4] + ':' + m[5] + ' UTC' : name; },
         pick(name) { this.chosen = name; this.passphrase = ''; },
         async now() {
@@ -147,7 +151,8 @@ function renderBackups({ status, editor, secure }) {
           if (this.pass1 !== this.pass2) { kpShowError('The two passphrases differ.'); return; }
           this.busy = true;
           try {
-            const res = await kpFetch('/api/backups/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ passphrase: this.pass1, confirm: this.pass2, existing_identity: this.existing || null }) });
+            const res = await kpFetch('/api/backups/key', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ passphrase: this.pass1, confirm: this.pass2, current_passphrase: this.current || null, existing_identity: this.existing || null, new_key: this.newKey }) });
+            this.current = '';
             if (res.ok) { this.pass1 = this.pass2 = this.existing = ''; window.location.reload(); }
           } finally { this.busy = false; }
         },

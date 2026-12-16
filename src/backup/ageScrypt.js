@@ -39,11 +39,15 @@ function aead(key, nonce, data, decrypt) {
   return Buffer.concat([c.update(data), c.final(), c.getAuthTag()]);
 }
 
+// scrypt runs on libuv's thread pool (crypto.scrypt), so a passphrase check
+// never freezes the web server for the second or so it takes (review 2026-12-16).
 function scryptKey(passphrase, salt, logN) {
   const N = 2 ** logN;
-  return crypto.scryptSync(Buffer.from(passphrase, 'utf8'), Buffer.concat([Buffer.from('age-encryption.org/v1/scrypt'), salt]), 32, {
-    // scrypt needs 128·N·r bytes (256 MB at age's default N = 2^18)
-    N, r: 8, p: 1, maxmem: 128 * N * 8 + 32 * 1024 * 1024,
+  return new Promise((resolve, reject) => {
+    crypto.scrypt(Buffer.from(passphrase, 'utf8'), Buffer.concat([Buffer.from('age-encryption.org/v1/scrypt'), salt]), 32, {
+      // scrypt needs 128·N·r bytes (256 MB at age's default N = 2^18)
+      N, r: 8, p: 1, maxmem: 128 * N * 8 + 32 * 1024 * 1024,
+    }, (err, key) => (err ? reject(err) : resolve(key)));
   });
 }
 
@@ -54,11 +58,11 @@ function streamNonce(counter, last) {
   return n;
 }
 
-function encryptWithPassphrase(plaintext, passphrase, { logN = DEFAULT_LOG_N } = {}) {
+async function encryptWithPassphrase(plaintext, passphrase, { logN = DEFAULT_LOG_N } = {}) {
   if (typeof passphrase !== 'string' || !passphrase) throw new Error('passphrase required');
   const fileKey = crypto.randomBytes(16);
   const salt = crypto.randomBytes(16);
-  const wrapped = aead(scryptKey(passphrase, salt, logN), Buffer.alloc(12), fileKey, false);
+  const wrapped = aead(await scryptKey(passphrase, salt, logN), Buffer.alloc(12), fileKey, false);
   let header = `${VERSION_LINE}\n-> scrypt ${b64(salt)} ${logN}\n${b64(wrapped)}\n---`;
   const mac = crypto.createHmac('sha256', hkdf(fileKey, Buffer.alloc(0), 'header')).update(header).digest();
   header += ` ${b64(mac)}\n`;
@@ -75,7 +79,7 @@ function encryptWithPassphrase(plaintext, passphrase, { logN = DEFAULT_LOG_N } =
 
 class WrongPassphraseError extends Error {}
 
-function decryptWithPassphrase(file, passphrase) {
+async function decryptWithPassphrase(file, passphrase) {
   const buf = Buffer.from(file);
   // header: lines up to and including "--- <mac>\n"
   const text = buf.toString('latin1');
@@ -93,7 +97,7 @@ function decryptWithPassphrase(file, passphrase) {
   const wrapped = unb64(lines[1]);
   // Only an authentication failure of the wrapped key means "wrong passphrase";
   // anything else (e.g. scrypt out of memory) must surface as itself.
-  const wrapKey = scryptKey(passphrase, salt, logN);
+  const wrapKey = await scryptKey(passphrase, salt, logN);
   let fileKey;
   try {
     fileKey = aead(wrapKey, Buffer.alloc(12), wrapped, true);

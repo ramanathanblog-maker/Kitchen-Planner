@@ -124,7 +124,11 @@ function sha256(file) {
 let running = null;
 
 // dbs: { 'rp.db': handle, … } — every open database, keyed by file name.
-async function createBundle(dbs, { prefix = 'kitchen-', time = new Date() } = {}) {
+// wait: true (the restore's safety bundle) waits for a running backup to
+// finish instead of failing (review 2026-12-16: a restore at :07 clashed with
+// the hourly bundle).
+async function createBundle(dbs, { prefix = 'kitchen-', time = new Date(), wait = false } = {}) {
+  while (wait && running) await running.catch(() => {});
   if (running) throw new Error('a backup is already running');
   if (!isConfigured()) throw new Error('backups are not set up yet (no key) — set them up on the Backups page');
   running = (async () => {

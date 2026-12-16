@@ -64,7 +64,7 @@ test('fresh install opens on Welcome; "Start fresh" ends that; an install with d
   } finally { await b.close(); fs.rmSync(dir2, { recursive: true, force: true }); }
 });
 
-test('Backups: PK only; the passphrase only over Tailscale or on Predator; back up now; download; restore over HTTP', opts, async () => {
+test('Backups: PK only; the passphrase only over Tailscale; back up now; download; restore over HTTP', opts, async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-broutes-'));
   const a = await boot(dir, { withPlans: 3 });
   const savedNets = process.env.KITCHEN_SECURE_NETS;
@@ -162,8 +162,55 @@ test('the safe-network check', () => {
   const { inCidr } = require('../src/routes/backups');
   assert.ok(inCidr('100.67.73.122', '100.64.0.0/10'), 'Tailscale');
   assert.ok(!inCidr('192.168.78.20', '100.64.0.0/10'), 'home Wi-Fi is not Tailscale');
-  assert.ok(inCidr('172.18.0.1', '172.16.0.0/12'), 'Docker bridge (requests made on Predator)');
+
   assert.ok(inCidr('127.0.0.1', '127.0.0.0/8'));
   assert.ok(inCidr('::1', '::1'));
   assert.ok(!inCidr('192.168.78.187', '172.16.0.0/12'));
+  // review 2026-12-16: the Docker bridge gateway is NOT safe by default —
+  // docker-proxy relays home-Wi-Fi IPv6 clients (and a tunnel) from it
+  const { isSecure } = require('../src/routes/backups');
+  const saved = process.env.KITCHEN_SECURE_NETS;
+  delete process.env.KITCHEN_SECURE_NETS;
+  try {
+    const from = (ip) => ({ socket: { remoteAddress: ip } });
+    assert.ok(!isSecure(from('::ffff:172.17.0.1')), 'Docker bridge gateway');
+    assert.ok(!isSecure(from('172.18.0.5')), 'another container');
+    assert.ok(!isSecure(from('::ffff:192.168.78.20')), 'home Wi-Fi');
+    assert.ok(isSecure(from('::ffff:100.67.73.10')), 'Tailscale');
+    assert.ok(isSecure(from('::ffff:127.0.0.1')), 'loopback');
+  } finally {
+    if (saved === undefined) delete process.env.KITCHEN_SECURE_NETS; else process.env.KITCHEN_SECURE_NETS = saved;
+  }
+});
+
+test('a brand-new install that the Friday auto-draft already filled still opens on Welcome', opts, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-welcome-draft-'));
+  const a = await boot(dir);
+  try {
+    const { draftDays } = require('../src/routes/wizard');
+    const { AUTO_DRAFT_WHO } = require('../src/jobs/autoDraft');
+    const drafted = draftDays(a.dbs.rp, AUTO_DRAFT_WHO, { from: '2099-05-04', days: 7 });
+    assert.ok(drafted.length > 0, 'the draft wrote plans');
+    assert.equal((await a.get('/')).headers.get('location'), '/welcome');
+    // a person's own plan does count as use
+    const dish = a.dbs.rp.prepare('SELECT id FROM dish_items LIMIT 1').pluck().get();
+    a.dbs.rp.prepare("INSERT INTO plans (date, slot, dish_item_id) VALUES ('2099-06-01', 'morning', ?)").run(dish);
+    assert.equal((await a.get('/welcome')).status, 302);
+  } finally { await a.close(); fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('uploads are streamed to disk and only the newest of each kind is kept', opts, async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-upload-'));
+  const a = await boot(dir);
+  try {
+    const fake = Buffer.concat([Buffer.from('age-encryption.org/v1\n'), Buffer.alloc(300000, 7)]);
+    const first = await (await a.upload('bundle', fake)).json();
+    const second = await (await a.upload('bundle', fake)).json();
+    const key = await (await a.upload('key', fake)).json();
+    assert.equal(second.size, fake.length);
+    const inbox = fs.readdirSync(path.join(dir, 'data', '.restore-inbox')).sort();
+    assert.deepEqual(inbox, [second.id, key.id].sort(), `older upload ${first.id} removed`);
+    assert.equal((await a.upload('key', Buffer.from('nope'))).status, 400);
+    assert.deepEqual(fs.readdirSync(path.join(dir, 'data', '.restore-inbox')), [second.id], 'a rejected file is not kept');
+  } finally { await a.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });

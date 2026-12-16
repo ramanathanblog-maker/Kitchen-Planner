@@ -41,7 +41,7 @@ const addPlans = (db, n, from = 1) => {
   for (let i = 0; i < n; i += 1) db.prepare("INSERT INTO plans (date, slot, dish_item_id) VALUES (?, 'morning', ?)").run(`2099-02-${String(from + i).padStart(2, '0')}`, dish);
 };
 
-test('passphrase format: the real `age` CLI opens ours, and we open its', { ...opts, skip: opts.skip || (!have('python3') && 'needs python3') }, () => {
+test('passphrase format: the real `age` CLI opens ours, and we open its', { ...opts, skip: opts.skip || (!have('python3') && 'needs python3') }, async () => {
   const { encryptWithPassphrase, decryptWithPassphrase, WrongPassphraseError } = require('../src/backup/ageScrypt');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kp-age-'));
   try {
@@ -62,7 +62,7 @@ _, st = os.waitpid(pid, 0)
 sys.exit(os.waitstatus_to_exitcode(st))
 `);
     const secret = Buffer.from('AGE-SECRET-KEY-1EXAMPLEEXAMPLE\n');
-    fs.writeFileSync(path.join(dir, 'ours.age'), encryptWithPassphrase(secret, PASS));
+    fs.writeFileSync(path.join(dir, 'ours.age'), await encryptWithPassphrase(secret, PASS));
     const r1 = spawnSync('python3', ['-I', pty, 'age', '-d', '-o', path.join(dir, 'ours.out'), path.join(dir, 'ours.age'), PASS]);
     assert.equal(r1.status, 0, String(r1.stdout));
     assert.deepEqual(fs.readFileSync(path.join(dir, 'ours.out')), secret, 'age -d opens our file');
@@ -70,11 +70,11 @@ sys.exit(os.waitstatus_to_exitcode(st))
     fs.writeFileSync(path.join(dir, 'secret'), secret);
     const r2 = spawnSync('python3', ['-I', pty, 'age', '-p', '-o', path.join(dir, 'cli.age'), path.join(dir, 'secret'), PASS]);
     assert.equal(r2.status, 0, String(r2.stdout));
-    assert.deepEqual(decryptWithPassphrase(fs.readFileSync(path.join(dir, 'cli.age')), PASS), secret, 'we open age -p');
-    assert.throws(() => decryptWithPassphrase(fs.readFileSync(path.join(dir, 'cli.age')), 'wrong passphrase here'), WrongPassphraseError);
+    assert.deepEqual(await decryptWithPassphrase(fs.readFileSync(path.join(dir, 'cli.age')), PASS), secret, 'we open age -p');
+    await assert.rejects(decryptWithPassphrase(fs.readFileSync(path.join(dir, 'cli.age')), 'wrong passphrase here'), WrongPassphraseError);
 
     const big = require('node:crypto').randomBytes(200000);
-    assert.deepEqual(decryptWithPassphrase(encryptWithPassphrase(big, PASS, { logN: 10 }), PASS), big, 'multi-chunk round trip');
+    assert.deepEqual(await decryptWithPassphrase(await encryptWithPassphrase(big, PASS, { logN: 10 }), PASS), big, 'multi-chunk round trip');
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -91,14 +91,14 @@ test('key setup keeps only the public key + passphrase-wrapped private key; exis
     assert.ok(fs.existsSync(path.join(process.env.KITCHEN_BACKUP_DIR, 'restore-key.age')), 'travels with the bundles');
     const grep = spawnSync('grep', ['-rl', 'AGE-SECRET-KEY', s.dir], { encoding: 'utf8' });
     assert.equal(grep.status, 1, `no plaintext private key anywhere, found in: ${grep.stdout}`);
-    assert.match(unwrapIdentity(PASS), /^AGE-SECRET-KEY-1/);
+    assert.match((await unwrapIdentity(PASS)), /^AGE-SECRET-KEY-1/);
 
     const id = execFileSync('age-keygen', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).match(/AGE-SECRET-KEY-1[0-9A-Z]+/)[0];
     const want = execFileSync('age-keygen', ['-y'], { input: id, encoding: 'utf8' }).trim();
-    const kept = await setUpKey({ passphrase: PASS, existingIdentity: `# comment\n${id}\n` });
+    const kept = await setUpKey({ passphrase: PASS, currentPassphrase: PASS, existingIdentity: `# comment\n${id}\n` });
     assert.equal(kept.publicKey, want, 'keeps the existing key pair');
-    assert.equal(unwrapIdentity(PASS), id);
-    await assert.rejects(setUpKey({ passphrase: PASS, existingIdentity: 'not a key' }), /not an age private key/);
+    assert.equal((await unwrapIdentity(PASS)), id);
+    await assert.rejects(setUpKey({ passphrase: PASS, currentPassphrase: PASS, existingIdentity: 'not a key' }), /not an age private key/);
   } finally {
     s.done();
   }
@@ -130,7 +130,7 @@ test('backup → change → restore: the app is back to the backup; a safety bun
     fs.rmSync(path.join(process.env.KITCHEN_DATA_DIR, 'photos'), { recursive: true });
     assert.equal(plans(s.dbs['rp.db']), 5);
 
-    const r = await restoreBundle({ bundlePath: b.path, identity: unwrapIdentity(PASS), dbs: s.dbs, closeDatabases: s.close });
+    const r = await restoreBundle({ bundlePath: b.path, identity: (await unwrapIdentity(PASS)), dbs: s.dbs, closeDatabases: s.close });
     assert.equal(r.summary.households.rp.plans, 3);
     assert.match(r.before, /^kitchen-before-restore-/);
     assert.ok(fs.existsSync(path.join(process.env.KITCHEN_BACKUP_DIR, r.before)), 'safety bundle of the state before the restore');
@@ -160,20 +160,20 @@ test('restore refuses — and changes nothing — on a wrong key, a damaged bund
     const b = await createBundle(s.dbs);
     addPlans(s.dbs['rp.db'], 1, 10);
     const restoreKey = fs.readFileSync(path.join(process.env.KITCHEN_DATA_DIR, 'config', 'restore-key.age'));
-    assert.throws(() => decryptWithPassphrase(restoreKey, 'not the passphrase at all'), WrongPassphraseError);
+    await assert.rejects(decryptWithPassphrase(restoreKey, 'not the passphrase at all'), WrongPassphraseError);
 
     const other = execFileSync('age-keygen', { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).match(/AGE-SECRET-KEY-1[0-9A-Z]+/)[0];
     await assert.rejects(restoreBundle({ bundlePath: b.path, identity: other, dbs: s.dbs, closeDatabases: s.close }), /different key/);
 
     const damaged = path.join(s.dir, 'damaged.tar.age');
     const buf = fs.readFileSync(b.path); buf[buf.length - 50] ^= 0xff; fs.writeFileSync(damaged, buf);
-    await assert.rejects(restoreBundle({ bundlePath: damaged, identity: unwrapIdentity(PASS), dbs: s.dbs, closeDatabases: s.close }), RestoreError);
+    await assert.rejects(restoreBundle({ bundlePath: damaged, identity: (await unwrapIdentity(PASS)), dbs: s.dbs, closeDatabases: s.close }), RestoreError);
 
     // A bundle made by a newer release: its database knows a migration this code doesn't.
     s.dbs['rp.db'].prepare("INSERT INTO schema_migrations (version) VALUES ('999_from_the_future.sql')").run();
     const future = await createBundle(s.dbs, { time: new Date(Date.now() + 3600e3) });
     s.dbs['rp.db'].prepare("DELETE FROM schema_migrations WHERE version = '999_from_the_future.sql'").run();
-    await assert.rejects(restoreBundle({ bundlePath: future.path, identity: unwrapIdentity(PASS), dbs: s.dbs, closeDatabases: s.close }), /newer version of the app/);
+    await assert.rejects(restoreBundle({ bundlePath: future.path, identity: (await unwrapIdentity(PASS)), dbs: s.dbs, closeDatabases: s.close }), /newer version of the app/);
 
     assert.equal(plans(s.dbs['rp.db']), 2, 'live data untouched after every refusal');
     assert.deepEqual(fs.readdirSync(process.env.KITCHEN_DATA_DIR).filter((f) => f.startsWith('.before-restore') || f.startsWith('.restore-work')), []);
@@ -193,11 +193,11 @@ test('an older bundle without settings does not wipe the current settings', opts
     const b = await createBundle(s.dbs);
     // make it look like an old host-made bundle: decrypt, drop config/, re-encrypt
     const work = path.join(s.dir, 'old'); fs.mkdirSync(work);
-    execFileSync('sh', ['-c', `age -d -i - "${b.path}" | tar -C "${work}" -xf -`], { input: unwrapIdentity(PASS) });
+    execFileSync('sh', ['-c', `age -d -i - "${b.path}" | tar -C "${work}" -xf -`], { input: (await unwrapIdentity(PASS)) });
     fs.rmSync(path.join(work, 'data', 'config'), { recursive: true });
     execFileSync('sh', ['-c', `cd "${work}" && find data MANIFEST -type f | sort | xargs sha256sum > SHA256SUMS && tar -cf - data MANIFEST SHA256SUMS | age -R "${process.env.KITCHEN_DATA_DIR}/config/backup-recipient.txt" -o "${s.dir}/old.tar.age"`]);
     settings.set('ha.token', 'current-token');
-    await restoreBundle({ bundlePath: path.join(s.dir, 'old.tar.age'), identity: unwrapIdentity(PASS), dbs: s.dbs, closeDatabases: s.close });
+    await restoreBundle({ bundlePath: path.join(s.dir, 'old.tar.age'), identity: (await unwrapIdentity(PASS)), dbs: s.dbs, closeDatabases: s.close });
     assert.equal(settings.get('ha.token'), 'current-token');
   } finally {
     s.done();
@@ -213,7 +213,7 @@ test('the command-line restore script opens an in-app bundle', { ...opts, skip: 
     addPlans(s.dbs['rp.db'], 4);
     const b = await createBundle(s.dbs);
     const key = path.join(s.dir, 'id.txt');
-    fs.writeFileSync(key, unwrapIdentity(PASS), { mode: 0o600 });
+    fs.writeFileSync(key, (await unwrapIdentity(PASS)), { mode: 0o600 });
     const target = path.join(s.dir, 'fresh', 'data');
     const r = spawnSync('sh', [path.join(ROOT, 'scripts', 'restore-bundle.sh'), '--identity', key, '--data-dir', target, b.path], {
       env: { ...process.env, KITCHEN_HEALTH_URL: 'http://127.0.0.1:9/health' }, encoding: 'utf8',
@@ -245,5 +245,107 @@ test('retention in the app matches the shell script', opts, () => {
     assert.ok(fs.existsSync(path.join(dir, 'restore-key.age')));
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// ---- review fixes 2026-12-16 ------------------------------------------------
+const PASS2 = 'a different passphrase for the kitchen';
+
+test('changing the passphrase keeps the same key; a new key archives the old one', opts, async () => {
+  const s = sandbox();
+  try {
+    const { setUpKey, unwrapIdentity } = require('../src/backup/keys');
+    const { WrongPassphraseError } = require('../src/backup/ageScrypt');
+    const first = await setUpKey({ passphrase: PASS });
+    const id = await unwrapIdentity(PASS);
+    await assert.rejects(setUpKey({ passphrase: PASS2 }), /current passphrase/);
+    await assert.rejects(setUpKey({ passphrase: PASS2, currentPassphrase: 'not the current passphrase' }), WrongPassphraseError);
+
+    const changed = await setUpKey({ passphrase: PASS2, currentPassphrase: PASS });
+    assert.equal(changed.publicKey, first.publicKey, 'same key, so every older backup still opens');
+    assert.equal(changed.archived, null);
+    assert.equal(await unwrapIdentity(PASS2), id);
+    const travelled = fs.readFileSync(path.join(process.env.KITCHEN_BACKUP_DIR, 'restore-key.age'));
+    assert.equal(await unwrapIdentity(PASS2, travelled), id, 'the travelling copy is re-wrapped too');
+
+    const rotated = await setUpKey({ passphrase: PASS, currentPassphrase: PASS2, newKey: true });
+    assert.notEqual(rotated.publicKey, first.publicKey);
+    assert.match(rotated.archived, /^restore-key-\d{8}T\d{6}Z\.age$/);
+    for (const dir of [path.join(process.env.KITCHEN_DATA_DIR, 'config'), process.env.KITCHEN_BACKUP_DIR]) {
+      assert.equal(await unwrapIdentity(PASS2, fs.readFileSync(path.join(dir, rotated.archived))), id, `old key kept in ${dir}`);
+    }
+  } finally {
+    s.done();
+  }
+});
+
+test('restoring a bundle made before a key change keeps the CURRENT key', opts, async () => {
+  const s = sandbox();
+  try {
+    const { setUpKey, unwrapIdentity } = require('../src/backup/keys');
+    const { createBundle } = require('../src/backup/bundle');
+    const { restoreBundle } = require('../src/backup/restore');
+    await setUpKey({ passphrase: PASS });
+    const oldId = await unwrapIdentity(PASS);
+    const b = await createBundle(s.dbs);
+    const { publicKey } = await setUpKey({ passphrase: PASS2, currentPassphrase: PASS, newKey: true });
+    await restoreBundle({ bundlePath: b.path, identity: oldId, dbs: s.dbs, closeDatabases: s.close });
+    const config = path.join(process.env.KITCHEN_DATA_DIR, 'config');
+    assert.equal(fs.readFileSync(path.join(config, 'backup-recipient.txt'), 'utf8').trim(), publicKey, 'new backups still use the new key');
+    assert.notEqual(await unwrapIdentity(PASS2), oldId, 'restore-key.age is the new one');
+    assert.ok(fs.readdirSync(config).some((f) => /^restore-key-\d{8}T\d{6}Z\.age$/.test(f)), 'archived key kept');
+  } finally {
+    s.done();
+  }
+});
+
+test('a restore that fails while swapping files puts the old data back and says the databases are closed', opts, async () => {
+  const s = sandbox();
+  try {
+    const { setUpKey, unwrapIdentity } = require('../src/backup/keys');
+    const { createBundle } = require('../src/backup/bundle');
+    const { restoreBundle } = require('../src/backup/restore');
+    await setUpKey({ passphrase: PASS });
+    const b = await createBundle(s.dbs);
+    addPlans(s.dbs['rp.db'], 4);
+    const realRename = fs.renameSync;
+    let calls = 0;
+    fs.renameSync = (from, to) => {
+      // fail on the first move INTO the data folder (after everything was moved aside)
+      if (String(from).includes('.restore-work-') && ++calls === 2) throw new Error('disk full (simulated)');
+      return realRename(from, to);
+    };
+    let err;
+    try {
+      await restoreBundle({ bundlePath: b.path, identity: await unwrapIdentity(PASS), dbs: s.dbs, closeDatabases: s.close, beforeRestore: false });
+    } catch (e) { err = e; } finally { fs.renameSync = realRename; }
+    assert.ok(err, 'the restore failed');
+    assert.equal(err.databasesClosed, true);
+    assert.match(err.message, /old data was put back/);
+    const { openDb } = require('../src/db/connection');
+    const rp = openDb(path.join(process.env.KITCHEN_DATA_DIR, 'rp.db'));
+    assert.equal(plans(rp), 4, 'the data from before the attempt is back in place');
+    rp.close();
+    assert.ok(fs.existsSync(path.join(process.env.KITCHEN_DATA_DIR, 'config', 'restore-key.age')));
+  } finally {
+    s.done();
+  }
+});
+
+test('the safety bundle waits for a running hourly backup instead of failing the restore', opts, async () => {
+  const s = sandbox();
+  try {
+    const { setUpKey, unwrapIdentity } = require('../src/backup/keys');
+    const { createBundle } = require('../src/backup/bundle');
+    const { restoreBundle } = require('../src/backup/restore');
+    await setUpKey({ passphrase: PASS });
+    const b = await createBundle(s.dbs, { time: new Date('2026-12-16T04:07:00Z') });
+    const hourly = createBundle(s.dbs); // still running when the restore starts
+    await assert.rejects(createBundle(s.dbs, { prefix: 'kitchen-before-restore-' }), /already running/, 'without wait it still refuses');
+    const r = await restoreBundle({ bundlePath: b.path, identity: await unwrapIdentity(PASS), dbs: s.dbs, closeDatabases: s.close });
+    await hourly;
+    assert.match(r.before, /^kitchen-before-restore-/);
+  } finally {
+    s.done();
   }
 });

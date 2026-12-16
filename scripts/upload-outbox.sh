@@ -85,13 +85,15 @@ rclone_run() {
 exec 9<"$OUTBOX"
 flock -n 9 || die "another upload is still running"
 
-newest="$(find "$OUTBOX" -maxdepth 1 -name 'kitchen-*.tar.age' -type f | sort | tail -1)"
+# the newest HOURLY bundle: kitchen-before-restore-* sorts after every digit
+# and would otherwise stay "newest" forever after one restore (review 2026-12-16)
+newest="$(find "$OUTBOX" -maxdepth 1 -name 'kitchen-[0-9]*.tar.age' -type f | sort | tail -1)"
 [ -n "$newest" ] || { log "nothing to upload"; exit 0; }
 newest_name="$(basename "$newest")"
 newest_size="$(wc -c < "$newest" | tr -d ' ')"
 
 # 1. copy (the config folder is writable: rclone refreshes the OneDrive token in place)
-rclone_run copy "$OUTBOX" "$DEST" --include 'kitchen-*.tar.age' --include 'restore-key.age' --stats-one-line -q \
+rclone_run copy "$OUTBOX" "$DEST" --include 'kitchen-*.tar.age' --include 'restore-key*.age' --stats-one-line -q \
   || die "rclone copy failed"
 
 # 2. confirm arrival of the newest bundle, same size

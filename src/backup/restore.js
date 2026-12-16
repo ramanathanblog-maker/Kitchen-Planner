@@ -113,22 +113,50 @@ function discard(staged) {
 // What the bundle replaces: its databases (+ -wal/-shm), photos, edited dish
 // lists, and config/ only if the bundle has one (an older bundle without
 // settings must not wipe the current HA token).
+//
+// The backup KEY is not part of what goes back in time (review 2026-12-16):
+// the current backup-recipient.txt, restore-key.age, archived
+// restore-key-*.age and backup-state.json are kept over the bundle's, so a
+// restore of a bundle made before a key change never makes new backups use
+// the old key while OneDrive / Supertower hold the new one.
+const KEEP_CONFIG = (f) => f === 'backup-recipient.txt' || f === 'backup-state.json' || /^restore-key(-\d{8}T\d{6}Z)?\.age$/.test(f);
+
+// Once the databases are closed the app must restart whatever happens; an
+// error thrown from here carries databasesClosed = true so the caller knows.
 function apply(staged, { closeDatabases }) {
   const data = dataDir();
   const aside = path.join(data, `.before-restore-${stamp()}`);
   fs.mkdirSync(aside, { mode: 0o700 });
   const incoming = fs.readdirSync(staged.bundleDir);
+  const moved = []; // [from, to] — undone in reverse if a step fails
+  const move = (from, to) => { fs.renameSync(from, to); moved.push([from, to]); };
   closeDatabases();
-  const moveAside = (name) => {
-    const p = path.join(data, name);
-    if (fs.existsSync(p)) fs.renameSync(p, path.join(aside, name));
-  };
-  for (const f of fs.readdirSync(data)) {
-    if (/\.db(-wal|-shm)?$/.test(f) || /^taxonomy-comprehensive.*\.json$/.test(f)) moveAside(f);
+  try {
+    const moveAside = (name) => {
+      const p = path.join(data, name);
+      if (fs.existsSync(p)) move(p, path.join(aside, name));
+    };
+    for (const f of fs.readdirSync(data)) {
+      if (/\.db(-wal|-shm)?$/.test(f) || /^taxonomy-comprehensive.*\.json$/.test(f)) moveAside(f);
+    }
+    if (incoming.includes('photos')) moveAside('photos');
+    if (incoming.includes('config')) moveAside('config');
+    for (const f of incoming) move(path.join(staged.bundleDir, f), path.join(data, f));
+    // keep the current key (see KEEP_CONFIG)
+    const oldConfig = path.join(aside, 'config');
+    if (incoming.includes('config') && fs.existsSync(oldConfig)) {
+      const newConfig = path.join(data, 'config');
+      for (const f of fs.readdirSync(oldConfig).filter(KEEP_CONFIG)) {
+        fs.copyFileSync(path.join(oldConfig, f), path.join(newConfig, f));
+      }
+    }
+  } catch (err) {
+    // put back what was moved, newest first, so the restart finds the old data
+    for (const [from, to] of moved.reverse()) {
+      try { if (fs.existsSync(from)) fs.rmSync(from, { recursive: true, force: true }); fs.renameSync(to, from); } catch (e) { /* best effort; aside keeps the rest */ }
+    }
+    throw Object.assign(new RestoreError(`The restore failed while swapping files, and the old data was put back: ${err.message}`, 500), { databasesClosed: true });
   }
-  if (incoming.includes('photos')) moveAside('photos');
-  if (incoming.includes('config')) moveAside('config');
-  for (const f of incoming) fs.renameSync(path.join(staged.bundleDir, f), path.join(data, f));
   fs.rmSync(staged.stage, { recursive: true, force: true });
   return { aside };
 }
@@ -138,7 +166,8 @@ async function restoreBundle({ bundlePath, identity, dbs, closeDatabases, before
   const staged = await stageRestore(bundlePath, identity);
   let before = null;
   try {
-    if (beforeRestore) before = await createBundle(dbs, { prefix: 'kitchen-before-restore-' });
+    // wait: an hourly backup that happens to be running finishes first
+    if (beforeRestore) before = await createBundle(dbs, { prefix: 'kitchen-before-restore-', wait: true });
   } catch (err) {
     discard(staged);
     throw new RestoreError(`Could not make the safety backup first, so nothing was changed: ${err.message}`, 500);

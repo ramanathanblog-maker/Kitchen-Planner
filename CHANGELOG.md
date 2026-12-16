@@ -2,6 +2,19 @@
 
 One entry per GitHub release (tag `vYYYY.MM.DD`), newest first. The same text is the release's notes on GitHub. See docs/OPERATIONS.md → "Releases".
 
+## 2026-12-16 — backup and restore fixes from the code review
+
+On `main` after v2026.12.15. Fixes found by reviewing the in-app backup and restore before its first deploy.
+
+- **Passphrase:** accepted only over Tailscale (and loopback). The Docker address range is no longer trusted: home-Wi-Fi phones on IPv6 could arrive from it.
+- **Changing the passphrase keeps the key**, so every older backup still opens. A brand-new key (only for a leaked key) keeps the old one as `restore-key-<date>.age` next to the backups; the OneDrive upload takes it along.
+- **A restore keeps the current key**, so backups made after restoring an older bundle still match the key on OneDrive.
+- **Welcome after a rebuild** shows even when the Friday auto-draft has already drafted next week.
+- **A restore that fails while swapping files** puts the old data back and restarts the app, instead of leaving it running without its databases.
+- **A restore at :07** waits for the hourly backup instead of failing.
+- **OneDrive status** checks the newest hourly backup, not an old "before restore" one.
+- A wrong passphrase no longer freezes the app for everyone, and guesses are slowed down; uploads go straight to disk and only the newest is kept.
+
 ## v2026.12.15 — redesign, Home Assistant, in-app backup & restore
 
 First tagged release of the Kitchen Planner. It covers the December 2026 redesign, the Home Assistant links and in-app backup and restore. Predator ran the redesign from the branch since 2 Dec; from here on each deploy is a tagged release.

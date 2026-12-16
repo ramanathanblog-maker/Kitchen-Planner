@@ -178,6 +178,9 @@ test('upload: copies bundles + restore key, confirms arrival, trims > KEEP_REMOT
     fs.writeFileSync(path.join(outbox, 'kitchen-20991201T0107Z.tar.age'), Buffer.alloc(5000, 1));
     fs.writeFileSync(path.join(outbox, 'kitchen-20991201T0207Z.tar.age'), Buffer.alloc(7000, 2));
     fs.writeFileSync(path.join(outbox, 'restore-key.age'), 'wrapped');
+    fs.writeFileSync(path.join(outbox, 'restore-key-20991115T100000Z.age'), 'old wrapped key');
+    // sorts after every hourly bundle, but is not the newest (review 2026-12-16)
+    fs.writeFileSync(path.join(outbox, 'kitchen-before-restore-20991101T000000Z.tar.age'), Buffer.alloc(100, 3));
     fs.writeFileSync(path.join(outbox, 'notes.txt'), 'not mine to upload');
     const old = path.join(remote, 'kitchen-20990101T0007Z.tar.age');
     fs.writeFileSync(old, 'old');
@@ -187,11 +190,11 @@ test('upload: copies bundles + restore key, confirms arrival, trims > KEEP_REMOT
 
     const r = run('upload-outbox.sh', [], env);
     assert.equal(r.status, 0, r.stderr);
-    assert.deepEqual(fs.readdirSync(remote).sort(), ['kitchen-20991201T0107Z.tar.age', 'kitchen-20991201T0207Z.tar.age', 'restore-key.age'], 'old one trimmed, notes.txt not uploaded');
+    assert.deepEqual(fs.readdirSync(remote).sort(), ['kitchen-20991201T0107Z.tar.age', 'kitchen-20991201T0207Z.tar.age', 'kitchen-before-restore-20991101T000000Z.tar.age', 'restore-key-20991115T100000Z.age', 'restore-key.age'], 'old one trimmed, archived key uploaded, notes.txt not uploaded');
     const s = JSON.parse(fs.readFileSync(status, 'utf8'));
     assert.equal(s.ok, true);
     assert.equal(s.newest_confirmed, 'kitchen-20991201T0207Z.tar.age');
-    assert.equal(s.remote_count, 2);
+    assert.equal(s.remote_count, 3);
     assert.equal(s.trimmed, 1);
 
     const bad = run('upload-outbox.sh', [], { ...env, RCLONE_CONF_DIR: '/home/prakash/clinic-finance-data/secrets/rclone' });

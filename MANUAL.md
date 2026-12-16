@@ -190,7 +190,8 @@ file). Each household's own additions and rules are never touched by it.
 
 **Kitchen → For PK → Backups.** Everything the app holds — both kitchens' plans, history and rules, settings (the Home Assistant token too) and photos — is encrypted every hour and copied off Predator.
 
-- **Set up once:** a long passphrase (five or six random words), typed twice. Keep it in the password manager **and on paper**: without it nobody can open a backup, including you. Setting up and restoring only work over Tailscale (`http://100.67.73.122:3010`) or on Predator itself — never over home Wi-Fi.
+- **Set up once:** a long passphrase (five or six random words), typed twice. Keep it in the password manager **and on paper**: without it nobody can open a backup, including you. Setting up and restoring only work over Tailscale (`http://100.67.73.122:3010`) — never over home Wi-Fi.
+- **Changing the passphrase:** type the current one, then the new one twice. The key stays the same, so every older backup opens with the new passphrase. (*Make a brand-new key* is only for when the key may have leaked: the old key is kept next to the backups as `restore-key-<date>.age` and still opens the older ones with the old passphrase.)
 - **Restore points:** every backup of the last two days, then one a day for two weeks and one a week for two months. **Restore** on one takes both kitchens back to that moment; a backup of how things were just before is made first, so it can be undone. The app restarts; phones reconnect within a minute.
 - **If Predator is lost:** install the app on the new machine (OPERATIONS.md → "Rebuild Predator from scratch"), open it over Tailscale — it greets you with **Welcome** — choose the newest backup and `restore-key.age` from OneDrive, type the passphrase. Everything comes back as it was at that hour.
 

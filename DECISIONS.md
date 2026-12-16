@@ -277,3 +277,13 @@ PK: "go ahead with the in-app backup and restore" (pattern: docs/HOMELAB_BACKUP_
 - **First run:** a brand-new install opens on *Welcome* (restore or start fresh) instead of an empty Today.
 - **Rehearsed in a real browser** (two instances under a restart loop standing in for Docker): set up → back up → brand-new install → Welcome → upload backup + key → wrong passphrase refused → restore → app restarted on the restored data, counts identical. Tests caught two real bugs on the way (a tar/age exit race that read as "decryption failed"; `-wal`/`-shm` side files in bundles), and a false "wrong passphrase" for a memory error, all fixed.
 
+
+## 2026-12-16 — Review fixes to in-app backup and restore (D6g)
+
+A code review before the first deploy found that the design could lose backups or leak the passphrase. What changed, and why:
+
+- **Where the passphrase is accepted:** only from Tailscale and loopback. The Docker bridge range was dropped, because docker-proxy hands the app home-Wi-Fi IPv6 visitors (and any tunnel container) from it. "On Predator itself" now means using Predator's Tailscale address.
+- **The key is long-lived:** changing the passphrase re-wraps the same key. Generating a new one silently orphaned every older backup, since the private key was never shown to anyone. A brand-new key is opt-in, for a leaked key only, and the old wrapped key is archived next to the bundles (`restore-key-<time>.age`, uploaded to OneDrive), never overwritten.
+- **A restore does not move the key back in time:** the current public key, wrapped keys and backup state are kept over the bundle's.
+- **Fail closed, then restart:** if swapping files fails after the databases are closed, the old files go back and the app restarts. It never keeps running without databases.
+- **Small ones:** the Welcome check ignores the auto-draft; the restore's safety backup waits for a running hourly backup; the uploader's "newest" is the newest hourly bundle; scrypt runs off the main thread with a 2 s delay after a wrong passphrase; uploads stream to disk.

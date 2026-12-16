@@ -1,6 +1,6 @@
 # Homelab disaster recovery — the shared pattern
 
-v1.1 — 2026-12-10 (finance session's review folded in: §2, §2a). v1.0 — 2026-12-09. Written once (kitchen planner session) for every app on
+v1.2 — 2026-12-16 (kitchen review: §6 Docker bridge not trusted; passphrase change keeps the key; restore keeps the current key). v1.1 — 2026-12-10 (finance session's review folded in: §2, §2a). v1.0 — 2026-12-09. Written once (kitchen planner session) for every app on
 Predator; each app's own session builds its part. PK's goal, in his words:
 "from any disaster, I should be able to download the release from GitHub →
 download the backup from OneDrive / Supertower → enter passphrase → be back
@@ -128,9 +128,17 @@ be in `.env` or a shared compose file:
   Supertower on any device), or pick from a `restore-inbox` folder (USB stick
   or Syncthing).
 - **Passphrase only over Tailscale or on Predator itself**: accept the request
-  only if the client address is in `100.64.0.0/10` (Tailscale) or is local
-  (loopback / the Docker bridge gateway for requests made on Predator);
-  refuse plain-LAN requests with a message saying how. The passphrase is used
+  only if the client address is in `100.64.0.0/10` (Tailscale) or loopback;
+  on Predator itself, use its Tailscale address. **Do not trust the Docker
+  bridge range (`172.16.0.0/12`)**: docker-proxy relays home-Wi-Fi IPv6
+  clients from the bridge gateway, and a tunnel container arrives from it too
+  (kitchen review, 2026-12-16). Refuse plain-LAN requests with a message
+  saying how.
+- **Changing the passphrase keeps the key** (unwrap with the current
+  passphrase, wrap again). A brand-new key only for a leaked key, and the old
+  wrapped key is archived next to the bundles, never overwritten — otherwise
+  every older bundle becomes unopenable. A restore never brings back an
+  older key: keep the current public key and wrapped key over the bundle's. The passphrase is used
   in memory for that request and never stored.
 - Safety, in this order: admin only → decrypt → verify every checksum,
   database integrity and the manifest's row counts in a **new** folder → take
