@@ -5,7 +5,7 @@ last_updated: 2026-12-15
 Status: **open** = being worked on or waiting on someone · **parked** = set aside, to come back to · **done**.
 "Waiting on PK" marks what needs PK, on Predator, Supertower or as a decision.
 
-**Current:** D6d1 — PK publishes release v2026.12.15 on GitHub; then D6f, the switch-over on Predator deploying that release. Also waiting: D2 (OneDrive upload setup).
+**Current:** D6f — PK's switch-over on Predator (the last manual deploy: it also installs the updater, D7); after that, updates are a button on Kitchen → Updates. Also waiting: D2 (OneDrive upload setup).
 
 - **A. Kitchen Planner redesign** — done
   - A1. Steps 1–8: design system, one-tap planning, Today/Week/Shopping, kids swap, What goes with what, automatic Tamil names, Kitchen admin, import + rules from history + dish-list editor, docs — done
@@ -42,7 +42,7 @@ Status: **open** = being worked on or waiting on someone · **parked** = set asi
       - D6d1. Publish release v2026.12.15 on GitHub (sessions may not create releases or push tags) — open, waiting on PK
     - D6e. Browser drill: back up → brand-new install → Welcome → restore — done (dev); on Predator = D6f step 8
     - D6g. Code review fixes (2026-12-16): Docker range no longer trusted for the passphrase, passphrase change keeps the key (new key archives the old), restore keeps the current key, uploader picks the newest hourly bundle, Welcome ignores auto-drafts, failed swap rolls back + restarts, safety backup waits for the hourly one, async scrypt + guess delay, streamed uploads — done
-  - D7. One-click updates from Kitchen → Updates (PK 2026-12-16 "easy updates through the UI only"): helper on Predator, follows `main` — open, building
+  - D7. One-tap updates from Kitchen → Updates (PK 2026-12-16 "easy updates through the UI only"): helper `scripts/kitchen-updater.py` on Predator (systemd timer), follows GitHub `main`, auto-rollback — built and tested; on Predator it arrives with D6f (switch-over steps 1–4 incl. `install-updater.sh`) — open, waiting on PK
     - D6h. `main` fast-forwarded to f0cc1c4 (PK 2026-12-16 "push to main") — done
     - D6f. Switch-over on Predator (OPERATIONS.md "In-app backups — switch-over" steps 1–9; first real image build with `age`) — open, waiting on PK
 - **E. Import PS's archive, then look at Rules from history** — parked (optional, PK)

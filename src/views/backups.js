@@ -120,8 +120,8 @@ function renderBackups({ status, editor, secure }) {
         <button class="btn btn-ink" :disabled="busy || !secure || !file" @click="pick(null)">Restore this file…</button>
       </div></details>
 
-    <div class="sheet-backdrop" x-show="chosen !== undefined" x-cloak @click="chosen = undefined"></div>
-    <div class="sheet" x-show="chosen !== undefined" x-cloak role="dialog" aria-label="Restore">
+    <div class="sheet-backdrop" x-show="chosen !== undefined" x-cloak @click.self="chosen = undefined">
+    <div class="sheet" role="dialog" aria-modal="true" aria-label="Restore">
       <div class="sheet__header"><h2 style="margin:0">Restore</h2></div>
       <div class="sheet__body">
         <p style="margin-top:0" x-text="chosen ? 'Go back to the backup of ' + label(chosen) + '?' : 'Go back to the backup in ' + (file && file.name) + '?'"></p>
@@ -132,6 +132,7 @@ function renderBackups({ status, editor, secure }) {
         <button class="btn btn-primary" :disabled="busy || !passphrase" @click="restore()" x-text="busy ? 'Restoring…' : 'Restore'"></button>
         <button class="btn btn--quiet" @click="chosen = undefined">Cancel</button>
       </div>
+    </div>
     </div>
     <p class="notice notice--leaf" x-show="message" x-text="message" x-cloak></p>
   </div>

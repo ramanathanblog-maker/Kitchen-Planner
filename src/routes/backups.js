@@ -238,7 +238,7 @@ function firstRunRedirect(dbByHousehold) {
   let fresh = null;
   return (req, res, next) => {
     if (fresh === false || req.method !== 'GET') return next();
-    if (/^\/(api|welcome|pick-editor|health|display|photos|img|icons|fonts|kitchen\/backups)/.test(req.path) || /\.\w+$/.test(req.path)) return next();
+    if (/^\/(api|welcome|pick-editor|health|display|photos|img|icons|fonts|kitchen\/backups|kitchen\/updates)/.test(req.path) || /\.\w+$/.test(req.path)) return next();
     fresh = isFresh(dbByHousehold);
     return fresh ? res.redirect('/welcome') : next();
   };

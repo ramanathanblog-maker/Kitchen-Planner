@@ -2,6 +2,12 @@
 
 One entry per GitHub release (tag `vYYYY.MM.DD`), newest first. The same text is the release's notes on GitHub. See docs/OPERATIONS.md → "Releases".
 
+## 2026-12-16 — one-tap updates (Kitchen → Updates)
+
+- **Kitchen → Updates** shows what Predator runs, what is waiting on GitHub `main` and these notes; **Update now** installs it. The planner is offline for about a minute.
+- A copy of the data is taken first. If the new version doesn't start, Predator goes back to the one before by itself. **Go back to the version before** is one tap.
+- **Needs PK on Predator once:** the switch-over steps in OPERATIONS.md, including `sudo sh ~/homelab/kitchenplanner/scripts/install-updater.sh`. After that, no more command line for updates.
+
 ## 2026-12-16 — backup and restore fixes from the code review
 
 On `main` after v2026.12.15. Fixes found by reviewing the in-app backup and restore before its first deploy.

@@ -6,6 +6,7 @@ This is the single ops runbook (CLAUDE.md A4: exactly one OPERATIONS.md, updated
 
 ## Contents
 - **Rebuild Predator from scratch (disaster recovery)** — if the drive is gone
+- **Updates from the app** — Kitchen → Updates, one tap (since 2026-12-16)
 - Hourly encrypted off-site backups
 - **December 2026 deploy (from the July image)**
 - What lives in the data folder
@@ -94,15 +95,41 @@ Every deploy to Predator is a **GitHub release** of `ramanathanblog-maker/Kitche
 - **Make a release** (after the tests pass, when PK says to deploy): the dev session adds the entry to `CHANGELOG.md` and pushes it; **PK publishes it on GitHub**: Releases → *Draft a new release* → *Choose a tag* → type `vYYYY.MM.DD` → *Create new tag on publish*, target = the branch Predator deploys → title and the CHANGELOG entry as notes → attach `scripts/restore.sh`, `scripts/restore-bundle.sh`, `docker-compose.snippet.yml` → *Publish release*. (Claude sessions here may not create releases or push tags — HTTP 403 / refused, 2026-12-15.) Releases are never edited after Predator runs them; a fix is a new release.
 - **After a disaster:** GitHub → Releases → newest → its tag is what to clone (`git clone --branch vYYYY.MM.DD …`); the attached `restore.sh` works without the app.
 
+## Updates from the app (2026-12-16)
+
+PK: "have easy updates through the UI only without involving CMD". **Kitchen → Updates** shows what Predator runs, what is waiting on GitHub `main` (with the CHANGELOG notes), and **Update now**. A small helper on Predator does the work, so the app never gets Docker or git access:
+
+- `scripts/kitchen-updater.py`, run every minute by `kitchen-updater.timer` (systemd, as prakash), looks at GitHub `main` every 15 minutes and writes `/srv/kitchenplanner/status/update-status.json`, which the app shows.
+- **Update now:** the app writes `/srv/kitchenplanner/updates/request.json`. Within a minute the helper does the following:
+  - **Checks the request:** an update may only go to the newest `main` commit, and a rollback only to the version that ran before. Anything else is refused, so nothing can make Predator build code that is not on GitHub.
+  - **Builds** only the `kitchen-planner` image while the app keeps working. A failed build changes nothing.
+  - **Stops** the app, which shuts down cleanly.
+  - **Copies** the databases to `data/.before-update-<time>/` (the newest 3 are kept).
+  - **Starts** only that container (`--no-deps`) and waits for `/health` to report the new commit.
+  - **If the new version doesn't come up healthy,** it goes back by itself: old commit, old image, the database copy, the old version started. Nothing entered is lost, because the copy is taken after the old version stopped.
+- **Go back to the version before:** one button. If the last update changed the database (a new migration), the database copy from before that update comes back too, and the page says so first, because anything entered since is lost.
+- **Not offered for one click:**
+  - an update that changes `docker-compose.snippet.yml` (the shared compose block is PK's, on Predator);
+  - a checkout with local changes;
+  - a checkout that runs commits not on `main`.
+
+  The page says which one and why.
+- Labels: a build from a tagged commit shows its tag (`v2026.12.15`); otherwise `main-<date>-<commit>`.
+- **Set up once:** the end of step 3 of the switch-over in the next section (`sudo sh ~/homelab/kitchenplanner/scripts/install-updater.sh`). The helper uses prakash's existing git login for GitHub. If `git fetch` fails, the page shows the error.
+- **Check on it:** `systemctl list-timers kitchen-updater.timer`, `journalctl -u kitchen-updater -n 50`, `cat /srv/kitchenplanner/status/update-status.json`. Switch off: `sudo systemctl disable --now kitchen-updater.timer`.
+- **Every pushed change** still gets a `CHANGELOG.md` entry; its `## ` heading is what the Updates page shows as the notes. GitHub releases are optional now: tag a commit when it deserves a name.
+
 ## In-app backups — switch-over from the host cron (2026-12-15)
 
 The app now makes its own hourly bundles (at :07) once the key is set up on **Kitchen → Backups**: same format and checks as `scripts/backup-bundle.sh`, plus the settings and secrets (`data/config/`), written to `/srv/backups/kitchenplanner` (the app's folder in the shared Syncthing folder, `docs/HOMELAB_BACKUP_PATTERN.md`). The private key is kept only as `restore-key.age`, wrapped with PK's passphrase, next to the bundles. The image now contains `age`.
 
 **Steps on Predator (PK), in order:**
-1. Pull: `cd ~/homelab/kitchenplanner && git pull --ff-only`.
-2. The new folder: `sudo install -d -o 999 -g prakash -m 2750 /srv/backups/kitchenplanner`.
-3. Merge into the shared compose block from `docker-compose.snippet.yml`: the new `RELEASE` build arg, the two new `volumes:` lines (`/srv/backups/kitchenplanner:/app/backups`, `/srv/kitchenplanner/status:/app/backup-status:ro`) and the two new `environment:` lines (`KITCHEN_BACKUP_DIR`, `KITCHEN_UPLOAD_STATUS`). Keep a dated `.bak`.
-4. Rebuild the release (see "Releases"): `git -C kitchenplanner fetch --tags && git -C kitchenplanner checkout v2026.12.15`, then `export GIT_COMMIT=$(git -C kitchenplanner rev-parse --short HEAD) BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) RELEASE=$(git -C kitchenplanner describe --tags --exact-match 2>/dev/null || echo untagged) && docker compose up -d --build kitchen-planner`; with the snippet's `RELEASE` build arg merged (step 3), `/health` shows `"release":"v2026.12.15"`. Check `docker compose logs --tail 20 kitchen-planner`: `settings: copied ha.token … into data/config/settings.json` (once) and `listening on :3010`; `docker compose exec kitchen-planner age --version` prints a version.
+This is also the **last deploy done by hand**: steps 2 and 3 set up "Updates from the app" (below), and from then on every update is a button on Kitchen → Updates.
+
+1. Move the checkout onto `main` (where updates come from, PK 2026-12-16): `cd ~/homelab/kitchenplanner && git fetch origin main && git checkout -B main origin/main`.
+2. The new folders: `sudo install -d -o 999 -g prakash -m 2750 /srv/backups/kitchenplanner` (the updater install at the end of step 3 makes `/srv/kitchenplanner/updates`).
+3. Merge into the shared compose block from `docker-compose.snippet.yml`: the new `RELEASE` build arg, the three new `volumes:` lines (`/srv/backups/kitchenplanner:/app/backups`, `/srv/kitchenplanner/status:/app/backup-status:ro`, `/srv/kitchenplanner/updates:/app/updates`) and the four new `environment:` lines (`KITCHEN_BACKUP_DIR`, `KITCHEN_UPLOAD_STATUS`, `KITCHEN_UPDATE_DIR`, `KITCHEN_UPDATE_STATUS`). Keep a dated `.bak`. Then the updater, once: `sudo sh ~/homelab/kitchenplanner/scripts/install-updater.sh` (makes `/srv/kitchenplanner/updates` and a systemd timer; it prints the first status).
+4. Rebuild (from `~/homelab`): `export GIT_COMMIT=$(git -C kitchenplanner rev-parse --short HEAD) BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) RELEASE=$(git -C kitchenplanner describe --tags --exact-match 2>/dev/null || echo untagged) && docker compose up -d --build kitchen-planner`; with the snippet's `RELEASE` build arg merged (step 3), `/health` shows `"release"` (`untagged` on a plain `main` commit — the updater labels later builds `main-<date>-<commit>`). Then Kitchen → **Updates** shows "Up to date". Check `docker compose logs --tail 20 kitchen-planner`: `settings: copied ha.token … into data/config/settings.json` (once) and `listening on :3010`; `docker compose exec kitchen-planner age --version` prints a version.
 5. On a phone or laptop **with Tailscale on**, open `http://100.67.73.122:3010` → Kitchen → **Backups** → *Set up backups*: open **"Keep using a key made earlier on the command line"** and paste the kitchen private key from the password manager (so old and new bundles share one key), type the passphrase twice → **Turn backups on** → **Back up now**. A restore point appears.
    - From home Wi-Fi (`192.168.78.187:3010`) the page must say the passphrase is only accepted over Tailscale — check that it does.
 6. Point the OneDrive uploader at the new folder: in prakash's crontab, the `upload-outbox.sh` line gets `KITCHEN_BACKUP_OUTBOX=/srv/backups/kitchenplanner` in front of `RCLONE_CONF_DIR=…`. It now also uploads `restore-key.age`. After the next :12, Kitchen → Backups shows "OneDrive: confirmed …".

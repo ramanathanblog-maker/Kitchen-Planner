@@ -287,3 +287,12 @@ A code review before the first deploy found that the design could lose backups o
 - **A restore does not move the key back in time:** the current public key, wrapped keys and backup state are kept over the bundle's.
 - **Fail closed, then restart:** if swapping files fails after the databases are closed, the old files go back and the app restarts. It never keeps running without databases.
 - **Small ones:** the Welcome check ignores the auto-draft; the restore's safety backup waits for a running hourly backup; the uploader's "newest" is the newest hourly bundle; scrypt runs off the main thread with a 2 s delay after a wrong passphrase; uploads stream to disk.
+
+## 2026-12-16 — One-tap updates from the app (D7)
+
+PK: "have easy updates through the UI only without involving CMD". The update source is GitHub `main` (PK chose it over published releases, because sessions here cannot publish releases).
+
+- **A helper on Predator, not Docker control for the app.** Giving the container the Docker socket would mean root on Predator, the future EMR host. Instead, `scripts/kitchen-updater.py` runs from a systemd timer as prakash. It already had git and Docker access for manual deploys. The app can only leave a request, and the helper accepts exactly two targets: the newest `main` commit, or the version before.
+- **Safety order:** build while the app runs, then stop it cleanly, take the database copy, and start the new version. If `/health` doesn't report the new commit, everything goes back automatically. Taking the copy after the stop means a failed update loses nothing.
+- **Stays manual:** changes to the compose block (the shared compose file is PK's on Predator) and a checkout that drifted from `main`. The Updates page says so rather than trying.
+- **Scope:** only the `kitchen-planner` service (`--no-deps`). The shared compose file, other services and the network are never touched. Under CLAUDE.md "Deployment … is PK's manual step unless stated otherwise", PK has now stated otherwise for kitchen updates, and only by pressing the button.

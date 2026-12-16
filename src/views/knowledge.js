@@ -125,6 +125,7 @@ function renderKnowledge(data, { editor = null, tab = '' } = {}) {
         ${indexRow('', 'Import past meals', data.history && data.history.meals ? `${data.history.meals} meals on record since ${escapeHtml(formatDateHuman(data.history.first))}` : 'Bring in what was cooked before the app', '/kitchen/import')}
         ${indexRow('', 'Rules from history', 'Patterns in what was eaten, to add one at a time', '/kitchen/learn')}
         ${indexRow('', 'Backups', 'Encrypted every hour · restore points · set up the key', '/kitchen/backups')}
+        ${indexRow('', 'Updates', data.updates && data.updates.pending ? `<strong>${data.updates.pending} change${data.updates.pending === 1 ? '' : 's'} waiting</strong> · update with one tap` : 'New versions from GitHub, with one tap', '/kitchen/updates')}
         ${indexRow('', 'Dish list', `Version ${escapeHtml(String(data.taxonomyVersion || ''))} · the dishes both households start from`, '/kitchen/dish-list')}
       </div>` : ''}
     </section>

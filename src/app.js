@@ -52,6 +52,7 @@ const { pageRouter: historyPageRouter, importApiRouter, miningApiRouter } = requ
 const { dishListPageRouter, dishListApiRouter } = require('./routes/dishList');
 const { syncAll } = require('./data/haSync');
 const { backupsRouter, maintenance, firstRunRedirect } = require('./routes/backups');
+const { updatesRouter } = require('./routes/updates');
 const { resolveEditor } = require('./routes/editor');
 
 // Builds the full route tree for one household's db -- everything that used to
@@ -97,7 +98,8 @@ function buildHouseholdRoutes(db) {
   });
   router.get('/knowledge', (req, res) => {
     const tab = ['ingredient', 'repeat', 'kids', 'events', 'needs_input'].includes(req.query.tab) ? req.query.tab : '';
-    res.type('html').send(renderKnowledge(getKnowledgeData(db), { editor: readEditorFromCookie(req), tab }));
+    const upd = require('./data/updates').readStatus();
+    res.type('html').send(renderKnowledge({ ...getKnowledgeData(db), updates: { pending: upd && !upd.needs_manual ? (upd.pending || []).length : 0 } }, { editor: readEditorFromCookie(req), tab }));
   });
   router.get('/special-days', (req, res) => {
     res.type('html').send(renderSpecialDays(getSpecialDaysData(db), { editor: readEditorFromCookie(req) }));
@@ -271,6 +273,8 @@ function createApp(dbByHousehold, systemDb, opts = {}) {
     state: backupState,
     onRestart: opts.onRestart || (() => setTimeout(() => process.exit(0), 800)), // Docker restarts it on the restored data
   }));
+  // Updates page (PK): asks the updater on Predator; never touches Docker itself.
+  app.use(updatesRouter());
   if (opts.firstRun) app.use(firstRunRedirect(dbByHousehold));
 
   // Special days from Home Assistant: "Sync now" (PK only). Same sync the

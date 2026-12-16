@@ -31,6 +31,10 @@
       - /srv/backups/kitchenplanner:/app/backups
       # The uploader's report, shown on Kitchen → Backups (read-only).
       - /srv/kitchenplanner/status:/app/backup-status:ro
+      # In-app updates (2026-12-16): the app leaves an update request here for
+      # scripts/kitchen-updater.py (installed once with install-updater.sh);
+      # the updater's report lands in the status folder above.
+      - /srv/kitchenplanner/updates:/app/updates
     # Secrets only (KITCHEN_HA_TOKEN): ~/homelab/kitchenplanner/.env, chmod 600,
     # git- and docker-ignored. `required: false` (Compose ≥ 2.24) lets the app
     # start without it — Special days sync then stays off.
@@ -41,6 +45,8 @@
       - NODE_ENV=production
       - KITCHEN_BACKUP_DIR=/app/backups
       - KITCHEN_UPLOAD_STATUS=/app/backup-status/upload-status.json
+      - KITCHEN_UPDATE_DIR=/app/updates
+      - KITCHEN_UPDATE_STATUS=/app/backup-status/update-status.json
       # Special days from Home Assistant (2026-12): HA runs on Predator with
       # host networking; the container reaches it on the LAN address.
       - KITCHEN_HA_URL=http://192.168.78.187:8123

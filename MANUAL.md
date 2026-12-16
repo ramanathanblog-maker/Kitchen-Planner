@@ -195,6 +195,12 @@ file). Each household's own additions and rules are never touched by it.
 - **Restore points:** every backup of the last two days, then one a day for two weeks and one a week for two months. **Restore** on one takes both kitchens back to that moment; a backup of how things were just before is made first, so it can be undone. The app restarts; phones reconnect within a minute.
 - **If Predator is lost:** install the app on the new machine (OPERATIONS.md → "Rebuild Predator from scratch"), open it over Tailscale — it greets you with **Welcome** — choose the newest backup and `restore-key.age` from OneDrive, type the passphrase. Everything comes back as it was at that hour.
 
+### Updates
+
+**Kitchen → For PK → Updates.** New versions of the planner come from GitHub. When one is waiting, the Kitchen page says "1 change waiting". The Updates page lists what changed; **Update now** installs it. The planner is offline for about a minute, and phones reconnect by themselves. A copy of the data is taken first. If the new version doesn't start, Predator goes back to the one before on its own. **Go back to the version before** undoes the last update; if that update changed how data is stored, the page warns you first that entries since then go back too.
+
+The first time, Predator needs a one-time setup command (the page shows it). After that, updates are a tap.
+
 ### Past days
 
 PK can still change a past day's plan (RP and PS see it locked).
