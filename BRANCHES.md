@@ -41,6 +41,8 @@ Status: **open** = being worked on or waiting on someone · **parked** = set asi
     - D6d. `scripts/restore.sh` — done; release support (`release` on /health and in backups, CHANGELOG.md, runbook) — done
       - D6d1. Publish release v2026.12.15 on GitHub (sessions may not create releases or push tags) — open, waiting on PK
     - D6e. Browser drill: back up → brand-new install → Welcome → restore — done (dev); on Predator = D6f step 8
+    - D6g. Code review of the backup/restore + release work (2026-12-16): 7 bugs to fix before D6f (secure-network range, key change orphans old backups, restore reverts the key, uploader "newest" pick, Welcome skipped by auto-draft, failed restore leaves DBs closed, clash with hourly backup) — open, waiting on PK's go-ahead to fix
+    - D6h. `main` fast-forwarded to f0cc1c4 (PK 2026-12-16 "push to main") — done
     - D6f. Switch-over on Predator (OPERATIONS.md "In-app backups — switch-over" steps 1–9; first real image build with `age`) — open, waiting on PK
 - **E. Import PS's archive, then look at Rules from history** — parked (optional, PK)
 - **F. Two weeks of real use, then review Recent changes for the next round of fixes** — parked (starts once B4 is done)
