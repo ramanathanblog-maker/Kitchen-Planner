@@ -197,7 +197,7 @@ file). Each household's own additions and rules are never touched by it.
 
 ### Updates
 
-**Kitchen → For PK → Updates.** New versions of the planner come from GitHub. When one is waiting, the Kitchen page says "1 change waiting". The Updates page lists what changed; **Update now** installs it. The planner is offline for about a minute, and phones reconnect by themselves. A copy of the data is taken first. If the new version doesn't start, Predator goes back to the one before on its own. **Go back to the version before** undoes the last update; if that update changed how data is stored, the page warns you first that entries since then go back too.
+**Kitchen → For PK → Updates.** New versions of the planner come from GitHub. When one is waiting, PK sees a green dot on the **Kitchen** tab and a line on **Today** ("Update available — have a look"), and the Kitchen page says "1 change waiting". RP and PS never see these. The Updates page lists what changed; **Update now** installs it. The planner is offline for about a minute, and phones reconnect by themselves. A copy of the data is taken first. If the new version doesn't start, Predator goes back to the one before on its own. **Go back to the version before** undoes the last update; if that update changed how data is stored, the page warns you first that entries since then go back too.
 
 The first time, Predator needs a one-time setup command (the page shows it). After that, updates are a tap.
 

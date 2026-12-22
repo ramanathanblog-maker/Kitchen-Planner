@@ -49,7 +49,7 @@ ${kiosk ? themeToggleButton() : ''}
 ${showTopbar ? topbarHtml({ back, editor }) : ''}
 ${bodyHtml}
 </main>
-${activeTab ? tabBar(activeTab) : ''}
+${activeTab ? tabBar(activeTab, editor) : ''}
 <script>
   if ('serviceWorker' in navigator) { navigator.serviceWorker.register('/sw.js'); }
 </script>
@@ -200,7 +200,15 @@ const ICONS = {
   spark: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6.3 6.3l2.4 2.4M15.3 15.3l2.4 2.4M6.3 17.7l2.4-2.4M15.3 8.7l2.4-2.4"/></svg>',
 };
 
-function tabBar(activeTab) {
+// PK only: a dot on Kitchen while an update waits (Kitchen → Updates). Inline
+// style, because phones keep theme.css cached by path.
+function updateDot(editor) {
+  if (editor !== 'PK') return '';
+  const n = require('../data/updates').updatesWaiting();
+  return n ? '<span class="tab-bar__dot" role="img" aria-label="update waiting" style="position:absolute;top:6px;left:calc(50% + 9px);width:8px;height:8px;border-radius:50%;background:var(--leaf);box-shadow:0 0 0 2px var(--paper)"></span>' : '';
+}
+
+function tabBar(activeTab, editor = null) {
   const tabs = [
     { key: 'today', label: 'Today', href: '/' },
     { key: 'plan', label: 'Week', href: '/plan' },
@@ -212,7 +220,7 @@ function tabBar(activeTab) {
 ${tabs
   .map(
     (t) =>
-      `    <a class="tab-bar__item${t.key === activeTab ? ' is-active' : ''}" href="${t.href}"${t.key === activeTab ? ' aria-current="page"' : ''}>${ICONS[t.key]}<span>${t.label}</span></a>`
+      `    <a class="tab-bar__item${t.key === activeTab ? ' is-active' : ''}" href="${t.href}"${t.key === activeTab ? ' aria-current="page"' : ''}>${ICONS[t.key]}<span>${t.label}</span>${t.key === 'knowledge' ? updateDot(editor) : ''}</a>`
   )
   .join('\n')}
   </div>

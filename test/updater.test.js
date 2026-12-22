@@ -224,6 +224,13 @@ test('Updates page and API: setup card until installed; asks the updater; refuse
     assert.match(page, /Update now/);
     const kitchen = await (await fetch(`${base}/knowledge`, { headers: h('PK') })).text();
     assert.match(kitchen, /1 change waiting/);
+    // the notice (PK 2026-12-22): a dot on the Kitchen tab, a line on Today — for PK only
+    const todayPk = await (await fetch(`${base}/`, { headers: h('PK') })).text();
+    assert.match(todayPk, /aria-label="update waiting"/);
+    assert.match(todayPk, /Update available — 1 change\./);
+    for (const u of ['/plan', '/shopping', '/knowledge']) assert.match(await (await fetch(base + u, { headers: h('PK') })).text(), /aria-label="update waiting"/, u);
+    const todayRp = await (await fetch(`${base}/`, { headers: h('RP') })).text();
+    assert.doesNotMatch(todayRp, /update waiting|Update available/);
 
     assert.equal((await post('/api/updates/start', { target: latest }, 'RP')).status, 403);
     assert.equal((await post('/api/updates/start', { target: 'c'.repeat(40) })).status, 409, 'not the newest');
@@ -234,6 +241,12 @@ test('Updates page and API: setup card until installed; asks the updater; refuse
     assert.equal((await post('/api/updates/check', {})).status, 409, 'one request at a time');
     const s = await (await fetch(`${base}/api/updates/status`, { headers: h('PK') })).json();
     assert.equal(s.pending_request.action, 'update');
+    // no notice while an update runs, or when it needs PK on Predator
+    const st = JSON.parse(fs.readFileSync(process.env.KITCHEN_UPDATE_STATUS, 'utf8'));
+    for (const patch of [{ state: 'updating' }, { needs_manual: true, manual_reason: 'compose block' }]) {
+      fs.writeFileSync(process.env.KITCHEN_UPDATE_STATUS, JSON.stringify({ ...st, ...patch }));
+      assert.doesNotMatch(await (await fetch(`${base}/`, { headers: h('PK') })).text(), /update waiting|Update available/, JSON.stringify(patch));
+    }
   } finally {
     await new Promise((r) => server.close(r));
     delete process.env.KITCHEN_UPDATE_DIR;

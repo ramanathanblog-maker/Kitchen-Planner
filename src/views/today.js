@@ -108,6 +108,13 @@ function tithiHtml(t) {
   return `<div class="hello__tithi">Tithi · ${parts.join(' · ')}</div>`;
 }
 
+// PK only: one quiet line when an update is waiting (PK 2026-12-22).
+function updateNotice(editor) {
+  if (editor !== 'PK') return '';
+  const n = require('../data/updates').updatesWaiting();
+  return n ? `<a class="notice notice--leaf" href="/kitchen/updates" style="display:block;text-decoration:none">Update available — ${n} change${n === 1 ? '' : 's'}. <strong>Have a look →</strong></a>` : '';
+}
+
 function renderToday(todayData, { editor = null, today, istMinutes = 12 * 60, tithi = null } = {}) {
   const { date, special_day: specialDay, slots } = todayData;
   const isToday = date === today;
@@ -137,6 +144,7 @@ function renderToday(todayData, { editor = null, today, istMinutes = 12 * 60, ti
       </div>
     </div>
     ${ribbon}
+    ${isToday ? updateNotice(editor) : ''}
     ${!planEditable ? '<div class="notice" role="status">Past days are locked for plans — ask PK to change one. You can still log what was eaten.</div>' : ''}
     ${order.map((slotKey) => slotCardHtml({ date, slotKey, detail: slots[slotKey], isNow: slotKey === current, planEditable, compact: slotKey !== current })).join('\n')}
 

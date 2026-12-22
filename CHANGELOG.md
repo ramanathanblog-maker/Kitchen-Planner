@@ -2,6 +2,10 @@
 
 One entry per GitHub release (tag `vYYYY.MM.DD`), newest first. The same text is the release's notes on GitHub. See docs/OPERATIONS.md → "Releases".
 
+## 2026-12-22 — update notice
+
+- When an update is waiting, PK sees a green dot on the **Kitchen** tab and a line on **Today**: "Update available — N changes. Have a look →". Nothing shows for RP and PS, while an update runs, or when an update needs PK on Predator.
+
 ## 2026-12-16 — one-tap updates (Kitchen → Updates)
 
 - **Kitchen → Updates** shows what Predator runs, what is waiting on GitHub `main` and these notes; **Update now** installs it. The planner is offline for about a minute.

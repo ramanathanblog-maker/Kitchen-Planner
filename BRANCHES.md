@@ -43,6 +43,7 @@ Status: **open** = being worked on or waiting on someone · **parked** = set asi
     - D6e. Browser drill: back up → brand-new install → Welcome → restore — done (dev); on Predator = D6f step 8
     - D6g. Code review fixes (2026-12-16): Docker range no longer trusted for the passphrase, passphrase change keeps the key (new key archives the old), restore keeps the current key, uploader picks the newest hourly bundle, Welcome ignores auto-drafts, failed swap rolls back + restarts, safety backup waits for the hourly one, async scrypt + guess delay, streamed uploads — done
   - D7. One-tap updates from Kitchen → Updates (PK 2026-12-16 "easy updates through the UI only"): helper `scripts/kitchen-updater.py` on Predator (systemd timer), follows GitHub `main`, auto-rollback — built and tested; on Predator it arrives with D6f (switch-over steps 1–4 incl. `install-updater.sh`) — open, waiting on PK
+    - D7a. Update notice for PK: dot on the Kitchen tab, line on Today (PK 2026-12-22 "Add update notice") — done
     - D6h. `main` fast-forwarded to f0cc1c4 (PK 2026-12-16 "push to main") — done
     - D6f. Switch-over on Predator (OPERATIONS.md "In-app backups — switch-over" steps 1–9; first real image build with `age`) — open, waiting on PK
 - **E. Import PS's archive, then look at Rules from history** — parked (optional, PK)

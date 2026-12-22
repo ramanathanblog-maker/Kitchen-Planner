@@ -70,6 +70,15 @@ function requestAction({ action, target = null, who }) {
   return req;
 }
 
+// How many changes wait that PK can install with one tap (0 when none, when
+// one needs PK on Predator, or while an update runs). Used for the dot on
+// the Kitchen tab and the line on Today (PK 2026-12-22 "Add update notice").
+function updatesWaiting() {
+  const st = readStatus();
+  if (!st || st.needs_manual || st.state === 'updating' || st.state === 'rolling_back') return 0;
+  return Array.isArray(st.pending) ? st.pending.length : 0;
+}
+
 // What this running process is (baked in at build time).
 function running() {
   return {
@@ -79,4 +88,4 @@ function running() {
   };
 }
 
-module.exports = { readStatus, pendingRequest, requestAction, installed, running, requestDir, statusFile };
+module.exports = { readStatus, pendingRequest, requestAction, installed, running, requestDir, statusFile, updatesWaiting };
